@@ -1,0 +1,25 @@
+
+### Отримання каталогу книг
+GET http://localhost:8080/api/books
+
+### Перевірка path-параметра
+GET http://localhost:8080/api/books/1
+
+### Перевірка query-параметрів
+GET http://localhost:8080/api/books?q=java&page=0&size=10
+
+### Додавання коментаря
+POST http://localhost:8080/api/comments
+Content-Type: application/json
+
+{
+    "bookId": 1,
+    "author": "Leonid",
+    "text": "Interesting book"
+}
+
+### Видалення коментаря
+DELETE http://localhost:8080/api/comments/5?bookId=1
+
+### Перевірка обробки помилок
+GET http://localhost:8080/api/books/abc
