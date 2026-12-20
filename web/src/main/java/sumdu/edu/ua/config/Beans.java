@@ -1,0 +1,2 @@
+package sumdu.edu.ua.config;
+import jakarta.servlet.*; import sumdu.edu.ua.core.service.*; import sumdu.edu.ua.persistence.jdbc.*; import java.time.Clock; public class Beans implements ServletContextListener { public void contextInitialized(ServletContextEvent e){DbInit.init();var catalog=new CatalogService(new JdbcBookRepository());e.getServletContext().setAttribute("catalog",catalog);e.getServletContext().setAttribute("comments",new CommentService(new JdbcCommentRepository(),catalog,Clock.systemUTC()));} }
