@@ -36,7 +36,8 @@ class SpringBootIntegrationTest {
                 + ";DB_CLOSE_DELAY=-1");
 
         try (var context = new SpringApplicationBuilder(AppInit.class)
-                .run("--server.port=0", "--catalog.default-page-size=7")) {
+                .run("--server.port=0", "--catalog.default-page-size=7",
+                        "--app.mail.enabled=false")) {
             assertNotNull(context.getBean(CatalogRepositoryPort.class));
             assertNotNull(context.getBean(CommentRepositoryPort.class));
             assertNotNull(context.getBean(CatalogService.class));

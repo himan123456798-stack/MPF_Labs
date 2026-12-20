@@ -6,11 +6,12 @@
 
 - Java 21
 - Maven
-- Jetty 11 (лабораторні 1–2)
+- Jetty 11 (лабораторні 1-2)
 - Javalin 6.2.0 (лабораторна 3, окрема гілка)
 - Spring Boot 3.3.4, Spring Core та вбудований Tomcat (лабораторна 4)
 - Spring MVC (лабораторна 5)
 - Thymeleaf, i18n (лабораторна 6)
+- FreeMarker, Spring Boot Starter Mail, Gmail SMTP (лабораторна 7)
 - Jakarta Servlet API
 - JDBC
 - H2 Database
@@ -87,6 +88,33 @@
 - REST API попередньої роботи доступний за `/api/...`; бізнес-логіка та JDBC без змін.
 - Рекомендована гілка: `lab6-thymeleaf` від `lab5-spring-mvc`.
 
+### Лабораторна робота 7. FreeMarker та HTML-листи (Gmail SMTP)
+
+- Окрема конфігурація FreeMarker для `mail-templates/`; веб-сторінки Thymeleaf без змін.
+- `EmailTemplateProcessor` формує HTML за шаблоном `new_book.ftl`, що включає `layout/header.ftl` та `layout/footer.ftl`.
+- `MailService` надсилає MIME-лист через JavaMailSender після збереження книги у `BooksController`.
+- Динамічні поля, умовне позначення видань до 2000 року, форматована дата, логотип з GitHub raw URL, inline CSS та footer.
+- Облікові дані SMTP передаються через змінні середовища; у репозиторії їх немає.
+- `EmailTemplateTest` перевіряє рендеринг, умовний блок, екранування HTML та формування MIME-листа без реального SMTP.
+- Рекомендована гілка: `lab7-freemarker` від `lab6-thymeleaf`.
+
+#### Налаштування Gmail для лабораторної 7
+
+Увімкнути двоетапну перевірку Google та створити App Password: https://myaccount.google.com/apppasswords.
+У Run Configuration IntelliJ IDEA встановити змінні середовища:
+
+| Змінна | Значення |
+|---|---|
+| `MAIL_USERNAME` | Власна адреса Gmail |
+| `MAIL_PASSWORD` | 16-символьний App Password без пробілів |
+| `MAIL_ADMIN` | Адреса отримувача (за замовчуванням MAIL_USERNAME) |
+| `MAIL_ENABLED` | `true` для надсилання, за замовчуванням `false` |
+
+Не додавати паролі до Git. За вимкненого SMTP шаблон рендериться, але лист не надсилається.
+Після push гілки `lab7-freemarker` у публічний GitHub логотип доступний через raw URL у `application.properties`.
+Для перевірки відкрити `/books/add`, додати книгу з роком 1998 та перевірити лист у Gmail і журнал застосунку.
+Якщо SMTP поверне помилку, книга вже збережена; не повторювати додавання без перевірки каталогу.
+
 ## Структура проєкту
 
     MPF_Labs/
@@ -129,7 +157,7 @@ mvn clean install
 java -jar web/target/web-1.0-SNAPSHOT.war
 ```
 
-Запускати з кореня проєкту після `mvn clean install`. Альтернативно можна запустити `sumdu.edu.ua.web.AppInit` з IntelliJ IDEA (JDK 21, working directory — корінь проєкту). Для лабораторних 1–2 використовувався Jetty (`mvn -pl web jetty:run`).
+Запускати з кореня проєкту після `mvn clean install`. Альтернативно можна запустити `sumdu.edu.ua.web.AppInit` з IntelliJ IDEA (JDK 21, working directory - корінь проєкту). Для лабораторних 1-2 використовувався Jetty (`mvn -pl web jetty:run`).
 
 Каталог книг: http://localhost:8080/books
 

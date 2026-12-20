@@ -10,19 +10,24 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import sumdu.edu.ua.core.domain.Book;
 import sumdu.edu.ua.core.domain.PageRequest;
 import sumdu.edu.ua.core.service.CatalogService;
+import sumdu.edu.ua.web.mail.MailService;
 
 @Controller
 @RequestMapping("/books")
 public class BooksController {
 
     private final CatalogService catalog;
+    private final MailService mailService;
     private final int defaultPageSize;
 
     public BooksController(CatalogService catalog,
+                           MailService mailService,
                            @Value("${catalog.default-page-size}") int defaultPageSize) {
         this.catalog = catalog;
+        this.mailService = mailService;
         this.defaultPageSize = defaultPageSize;
     }
 
@@ -60,12 +65,14 @@ public class BooksController {
             binding.reject("error.book");
             return "book-form";
         }
+        Book savedBook;
         try {
-            catalog.add(book.getTitle(), book.getAuthor(), book.getPubYear());
+            savedBook = catalog.add(book.getTitle(), book.getAuthor(), book.getPubYear());
         } catch (IllegalArgumentException ex) {
             binding.reject("error.book");
             return "book-form";
         }
+        mailService.sendNewBookEmail(savedBook);
         return "redirect:/books";
     }
 
