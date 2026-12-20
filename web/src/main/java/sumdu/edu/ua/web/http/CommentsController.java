@@ -3,6 +3,9 @@ package sumdu.edu.ua.web.http;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.time.Instant;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,6 +43,11 @@ public class CommentsController {
         return "book-comments";
     }
 
+    @GetMapping("/error")
+    public String error() {
+        return "error/comment";
+    }
+
     @PostMapping
     public String add(@RequestParam long bookId,
                       java.security.Principal principal,
@@ -51,8 +59,10 @@ public class CommentsController {
 
     @PostMapping("/delete")
     public String delete(@RequestParam long bookId,
-                         @RequestParam long commentId) {
-        comments.delete(bookId, commentId);
+                         @RequestParam long commentId,
+                         @RequestParam(required = false)
+                         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant createdAt) {
+        comments.delete(bookId, commentId, createdAt);
         log.info("Deleted comment id={} bookId={}", commentId, bookId);
         return "redirect:/comments?bookId=" + bookId;
     }

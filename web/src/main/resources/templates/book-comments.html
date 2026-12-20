@@ -27,6 +27,7 @@
                 <form sec:authorize="hasRole('ADMIN')" th:action="@{/comments/delete}" method="post">
                     <input type="hidden" name="bookId" th:value="${book.id()}">
                     <input type="hidden" name="commentId" th:value="${comment.id()}">
+                    <input type="hidden" name="createdAt" th:value="${comment.createdAt()}">
                     <button class="secondary" type="submit" th:text="#{label.delete}">Видалити</button>
                 </form>
             </li>

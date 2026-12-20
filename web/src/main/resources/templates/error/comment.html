@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Помилка коментаря</title>
+    <link rel="stylesheet" th:href="@{/css/catalog.css}">
+</head>
+<body>
+    <main>
+        <h1>Помилка коментаря</h1>
+        <p th:text="${errorMessage != null ? errorMessage : 'Некоректний запит'}">Некоректний запит</p>
+        <p><a th:href="@{/books}">До каталогу</a></p>
+    </main>
+</body>
+</html>
