@@ -36,17 +36,20 @@ public class CatalogService {
     }
 
     @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public Book add(String title, String author, int year) {
         return repo.add(validate(title, 255), validate(author, 255), validateYear(year));
     }
 
     @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public Book update(long id, String title, String author, int year) {
         get(id);
         return repo.update(id, validate(title, 255), validate(author, 255), validateYear(year));
     }
 
     @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public void delete(long id) {
         get(id);
         repo.delete(id);

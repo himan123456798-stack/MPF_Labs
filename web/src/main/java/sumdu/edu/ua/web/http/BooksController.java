@@ -76,6 +76,41 @@ public class BooksController {
         return "redirect:/books";
     }
 
+    @GetMapping("/{id}/edit")
+    public String showEditForm(@PathVariable long id, Model model) {
+        Book book = catalog.get(id);
+        BookForm form = new BookForm();
+        form.setTitle(book.title());
+        form.setAuthor(book.author());
+        form.setPubYear(book.pubYear());
+        model.addAttribute("bookForm", form);
+        model.addAttribute("editId", id);
+        return "book-form";
+    }
+
+    @PostMapping("/{id}/edit")
+    public String updateBook(@PathVariable long id, @ModelAttribute("bookForm") BookForm book,
+                             BindingResult binding, Model model) {
+        model.addAttribute("editId", id);
+        if (binding.hasErrors() || book.getPubYear() == null) {
+            binding.reject("error.book");
+            return "book-form";
+        }
+        try {
+            catalog.update(id, book.getTitle(), book.getAuthor(), book.getPubYear());
+        } catch (IllegalArgumentException ex) {
+            binding.reject("error.book");
+            return "book-form";
+        }
+        return "redirect:/books";
+    }
+
+    @PostMapping("/{id}/delete")
+    public String deleteBook(@PathVariable long id) {
+        catalog.delete(id);
+        return "redirect:/books";
+    }
+
     @GetMapping("/{id}")
     public String getBook(@PathVariable long id) {
         catalog.get(id);

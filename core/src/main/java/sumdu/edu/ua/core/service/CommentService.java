@@ -30,12 +30,13 @@ public class CommentService {
     }
 
     @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public Comment add(long bookId, String author, String text) {
         catalog.get(bookId);
 
         return repo.add(
                 bookId,
-                CatalogService.validate(author, 64),
+                CatalogService.validate(author, 128),
                 CatalogService.validate(text, 1000)
         );
     }
@@ -54,6 +55,7 @@ public class CommentService {
     }
 
     @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public void delete(long bookId, long id) {
         catalog.get(bookId);
 

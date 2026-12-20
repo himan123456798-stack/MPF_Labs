@@ -5,16 +5,19 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.servlet.ModelAndView;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.Map;
 import java.util.NoSuchElementException;
 
-@RestControllerAdvice
+@ControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
@@ -25,8 +28,19 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler(NoSuchElementException.class)
-    public ResponseEntity<Map<String, Object>> notFound(NoSuchElementException e) {
-        return error(HttpStatus.NOT_FOUND, e);
+    public Object notFound(NoSuchElementException e, HttpServletRequest request) {
+        if (request.getServletPath().startsWith("/api/")) {
+            return error(HttpStatus.NOT_FOUND, e);
+        }
+        return new ModelAndView("error/404", HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public Object forbidden(AccessDeniedException e, HttpServletRequest request) {
+        if (request.getServletPath().startsWith("/api/")) {
+            return error(HttpStatus.FORBIDDEN, e);
+        }
+        return new ModelAndView("error/403", HttpStatus.FORBIDDEN);
     }
 
     @ExceptionHandler(IllegalStateException.class)

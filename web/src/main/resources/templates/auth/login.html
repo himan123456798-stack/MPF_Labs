@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MPF - Автентифікація</title>
+    <link rel="stylesheet" th:href="@{/css/catalog.css}">
+</head>
+<body>
+    <main>
+        <h1>Вхід до системи</h1>
+        <p class="error" th:if="${param.error}">Неправильні облікові дані або акаунт не підтверджено.</p>
+        <p th:if="${param.logout}">Ви вийшли із системи.</p>
+        <p th:if="${param.registered}">Реєстрація успішна. Увійдіть до системи.</p>
+        <form th:action="@{/login}" method="post">
+            <label>Email <input type="email" name="email" required maxlength="128"></label>
+            <label>Пароль <input type="password" name="password" required></label>
+            <button type="submit">Увійти</button>
+        </form>
+        <p><a th:href="@{/register}">Зареєструватися</a></p>
+    </main>
+</body>
+</html>

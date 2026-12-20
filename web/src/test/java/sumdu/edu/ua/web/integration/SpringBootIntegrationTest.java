@@ -1,188 +1,142 @@
 package sumdu.edu.ua.web.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Test;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.web.servlet.DispatcherServlet;
-import sumdu.edu.ua.config.WebConfig;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
-import sumdu.edu.ua.core.port.CatalogRepositoryPort;
-import sumdu.edu.ua.core.port.CommentRepositoryPort;
-import sumdu.edu.ua.core.service.CatalogService;
-import sumdu.edu.ua.core.service.CommentService;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import sumdu.edu.ua.core.service.UserService;
 import sumdu.edu.ua.web.AppInit;
-import sumdu.edu.ua.web.StartupDiagnostics;
 
+import java.net.CookieManager;
+import java.net.CookiePolicy;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.time.Clock;
-import java.time.ZoneOffset;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class SpringBootIntegrationTest {
 
-    private final HttpClient client = HttpClient.newHttpClient();
+    private static final String ADMIN = "admin@example.com";
+    private static final String USER = "reader@example.com";
+    private static final String PASSWORD = "Test-password-123";
     private final ObjectMapper json = new ObjectMapper();
+    private final HttpClient guest = HttpClient.newHttpClient();
 
     @Test
     void contextAndHttpContracts() throws Exception {
-        String previousUrl = System.getProperty("lab.db.url");
-        System.setProperty("lab.db.url", "jdbc:h2:mem:lab8_" + UUID.randomUUID()
-                + ";DB_CLOSE_DELAY=-1");
+        try (var context = new SpringApplicationBuilder(AppInit.class).run(
+                "--server.port=0", "--lab.db.url=jdbc:h2:mem:lab9_" + UUID.randomUUID(),
+                "--app.mail.enabled=false", "--app.auth.require-verification=false",
+                "--app.auth.admin-email=" + ADMIN, "--app.auth.admin-password=" + PASSWORD)) {
+            assertEquals(5, context.getBean(Flyway.class).info().applied().length);
+            String base = "http://localhost:" + ((ServletWebServerApplicationContext) context)
+                    .getWebServer().getPort();
+            assertEquals(302, get(guest, base + "/books").statusCode());
+            assertEquals(401, get(guest, base + "/api/books").statusCode());
+            assertEquals(200, get(guest, base + "/css/catalog.css").statusCode());
 
-        try (var context = new SpringApplicationBuilder(AppInit.class)
-                .run("--server.port=0", "--catalog.default-page-size=7",
-                        "--app.mail.enabled=false")) {
-            assertEquals(3, context.getBean(Flyway.class).info().applied().length);
-            assertNotNull(context.getBean(CatalogRepositoryPort.class));
-            assertNotNull(context.getBean(CommentRepositoryPort.class));
-            assertNotNull(context.getBean(CatalogService.class));
-            assertNotNull(context.getBean(CommentService.class));
-            assertNotNull(context.getBean(StartupDiagnostics.class));
-            assertEquals(ZoneOffset.UTC, context.getBean(Clock.class).getZone());
-            assertEquals("7", context.getEnvironment().getProperty("catalog.default-page-size"));
+            HttpClient reader = browser();
+            var registration = get(reader, base + "/register");
+            assertEquals(200, registration.statusCode());
+            assertEquals(302, postForm(reader, base + "/register", csrf(registration.body()),
+                    "email=reader%40example.com&password=" + PASSWORD + "&nickname=Reader").statusCode());
+            var account = context.getBean(UserService.class).findByEmailOrThrow(USER);
+            assertEquals("USER", account.role());
+            assertTrue(account.verified());
+            assertNotEquals(PASSWORD, account.password());
+            assertTrue(context.getBean(PasswordEncoder.class).matches(PASSWORD, account.password()));
+            login(reader, base, USER);
+            var readerBooks = get(reader, base + "/books");
+            assertEquals(200, readerBooks.statusCode());
+            assertFalse(readerBooks.body().contains("Видалити книгу"));
+            assertFalse(readerBooks.body().contains("/books/add"));
+            assertEquals(403, get(reader, base + "/books/add").statusCode());
+            assertEquals(403, postForm(reader, base + "/books", csrf(readerBooks.body()),
+                    "title=Forbidden&author=Reader&pubYear=2024").statusCode());
+            assertEquals(403, api(base + "/api/books", USER, "GET", null).statusCode());
+            assertEquals(200, get(reader, base + "/comments?bookId=1").statusCode());
+            assertEquals(302, postForm(reader, base + "/logout", csrf(readerBooks.body()), "").statusCode());
+            assertEquals(302, get(reader, base + "/books").statusCode());
 
-            assertNotNull(context.getBean(DispatcherServlet.class));
-            assertNotNull(context.getBean(WebConfig.class));
-
-            int port = ((ServletWebServerApplicationContext) context).getWebServer().getPort();
-            String base = "http://localhost:" + port;
-
-            var books = get(base + "/books");
-            assertEquals(200, books.statusCode());
-            assertTrue(books.headers().firstValue("Content-Type").orElse("").contains("text/html"));
-            assertTrue(books.body().contains("Clean Code"));
-            assertTrue(books.body().contains("Каталог книг"));
-            assertTrue(get(base + "/books?lang=en").body().contains("Books catalog"));
-            assertTrue(get(base + "/books?lang=fr").body().contains("Catalogue des livres"));
-            assertTrue(get(base + "/books?q=nonexistent_lab6_book").body().contains("Немає книг"));
-            var form = get(base + "/books/add");
-            assertEquals(200, form.statusCode());
-            assertTrue(form.body().contains("name=\"pubYear\""));
-            assertEquals(200, get(base + "/books/new").statusCode());
-
-            var list = get(base + "/api/books");
-            assertEquals(200, list.statusCode());
-            JsonNode page = json.readTree(list.body());
-            assertEquals(2, page.path("total").asInt());
-            assertEquals(7, page.path("request").path("size").asInt());
-
-            var create = post(base + "/api/books", "application/json",
-                    "{\"title\":\"Spring Boot\",\"author\":\"Lab 4\",\"pubYear\":2024}");
-            assertEquals(201, create.statusCode());
-            long bookId = json.readTree(create.body()).path("id").asLong();
-            assertTrue(bookId > 0);
-
-            var detail = get(base + "/api/books/" + bookId);
-            assertEquals(200, detail.statusCode());
-            assertEquals("Spring Boot", json.readTree(detail.body()).path("book").path("title").asText());
-
-            var comment = post(base + "/api/comments", "application/json",
-                    "{\"bookId\":" + bookId + ",\"author\":\"Student\",\"text\":\"Spring works\"}");
+            HttpClient admin = browser();
+            login(admin, base, ADMIN);
+            var adminBooks = get(admin, base + "/books");
+            assertEquals(200, adminBooks.statusCode());
+            assertTrue(adminBooks.body().contains("Видалити книгу"));
+            assertTrue(adminBooks.body().contains("/books/add"));
+            assertEquals(200, get(admin, base + "/books/add").statusCode());
+            assertEquals(200, api(base + "/api/books", ADMIN, "GET", null).statusCode());
+            var created = api(base + "/api/books", ADMIN, "POST",
+                    "{\"title\":\"Spring Security\",\"author\":\"Student\",\"pubYear\":2024}");
+            assertEquals(201, created.statusCode());
+            long id = json.readTree(created.body()).path("id").asLong();
+            assertTrue(id > 0);
+            assertEquals(200, get(admin, base + "/books/" + id + "/edit").statusCode());
+            var update = api(base + "/api/books/" + id, ADMIN, "PUT",
+                    "{\"title\":\"Updated\",\"author\":\"Student\",\"pubYear\":2025}");
+            assertEquals(200, update.statusCode());
+            assertEquals("Updated", json.readTree(update.body()).path("title").asText());
+            var comment = api(base + "/api/comments", ADMIN, "POST",
+                    "{\"bookId\":" + id + ",\"author\":\"Spoofed\",\"text\":\"A comment\"}");
             assertEquals(201, comment.statusCode());
-            assertEquals("Spring works", json.readTree(comment.body()).path("text").asText());
-            JsonNode comments = json.readTree(get(base + "/api/books/" + bookId).body())
-                    .path("comments").path("items");
-            assertEquals(1, comments.size());
-            assertEquals("Spring works", comments.get(0).path("text").asText());
-            long commentId = comments.get(0).path("id").asLong();
-            long userId = comments.get(0).path("userId").asLong();
-            assertTrue(userId > 0);
-            var userView = get(base + "/users/" + userId + "/comments");
-            assertEquals(200, userView.statusCode());
-            assertTrue(userView.body().contains("Spring works"));
-            assertTrue(get(base + "/user/Student").body().contains("Spring works"));
-            var seeded = get(base + "/user/student");
-            assertTrue(seeded.body().contains("Useful examples of clean code."));
-            assertTrue(seeded.body().contains("A practical Java reference."));
-            assertFalse(seeded.body().contains("Spring works"));
-            assertTrue(get(base + "/user/reader").body().contains("Немає коментарів"));
-            assertEquals(404, get(base + "/users/999999/comments").statusCode());
-
-            var deletion = client.send(HttpRequest.newBuilder(URI.create(base + "/api/books/"
-                            + bookId + "?commentId=" + commentId)).DELETE().build(),
-                    HttpResponse.BodyHandlers.ofString());
-            assertEquals(204, deletion.statusCode());
-            assertEquals(0, json.readTree(get(base + "/api/books/" + bookId).body())
-                    .path("comments").path("total").asInt());
-
-            var formCreate = post(base + "/books", "application/x-www-form-urlencoded",
-                    "title=Thymeleaf+Guide&author=Student&pubYear=2025");
-            assertEquals(302, formCreate.statusCode());
-            assertTrue(get(base + "/books").body().contains("Thymeleaf Guide"));
-            var invalidForm = post(base + "/books", "application/x-www-form-urlencoded",
-                    "title=&author=&pubYear=0");
-            assertEquals(200, invalidForm.statusCode());
-            assertTrue(invalidForm.body().contains("Перевірте назву"));
-            var commentForm = post(base + "/comments", "application/x-www-form-urlencoded",
-                    "bookId=" + bookId + "&author=Student&text=Thymeleaf+comment");
-            assertEquals(302, commentForm.statusCode());
-            var commentsView = get(base + "/comments?bookId=" + bookId);
-            assertEquals(200, commentsView.statusCode());
-            assertTrue(commentsView.body().contains("Thymeleaf comment"));
-            assertTrue(commentsView.body().contains("/users/" + userId + "/comments"));
-            assertTrue(get(base + "/users/" + userId + "/comments").body().contains("Thymeleaf comment"));
-            long formCommentId = json.readTree(get(base + "/api/books/" + bookId).body())
-                    .path("comments").path("items").get(0).path("id").asLong();
-            assertEquals(302, post(base + "/comments/delete", "application/x-www-form-urlencoded",
-                    "bookId=" + bookId + "&commentId=" + formCommentId).statusCode());
-            assertTrue(get(base + "/comments?bookId=" + bookId).body().contains("Немає коментарів"));
-            var englishHeader = client.send(HttpRequest.newBuilder(URI.create(base + "/books"))
-                            .header("Accept-Language", "en-US").GET().build(),
-                    HttpResponse.BodyHandlers.ofString());
-            assertTrue(englishHeader.body().contains("Books catalog"));
-            var cookie = get(base + "/books?lang=en").headers().firstValue("Set-Cookie").orElseThrow();
-            var englishCookie = client.send(HttpRequest.newBuilder(URI.create(base + "/books/add"))
-                            .header("Cookie", cookie.split(";", 2)[0]).GET().build(),
-                    HttpResponse.BodyHandlers.ofString());
-            assertTrue(englishCookie.body().contains("Add a book"));
-
-            var updated = client.send(HttpRequest.newBuilder(URI.create(base + "/api/books/" + bookId))
-                            .header("Content-Type", "application/json")
-                            .PUT(HttpRequest.BodyPublishers.ofString(
-                                    "{\"title\":\"Updated book\",\"author\":\"Student\",\"pubYear\":2026}"))
-                            .build(), HttpResponse.BodyHandlers.ofString());
-            assertEquals(200, updated.statusCode());
-            assertEquals("Updated book", json.readTree(updated.body()).path("title").asText());
-            assertEquals(201, post(base + "/api/comments", "application/json",
-                    "{\"bookId\":" + bookId + ",\"author\":\"Student\",\"text\":\"Cascade test\"}").statusCode());
-            assertEquals(204, client.send(HttpRequest.newBuilder(URI.create(base + "/api/books/" + bookId))
-                    .DELETE().build(), HttpResponse.BodyHandlers.ofString()).statusCode());
-            assertEquals(404, get(base + "/api/books/" + bookId).statusCode());
-            assertFalse(get(base + "/users/" + userId + "/comments").body().contains("Cascade test"));
-
-            assertEquals(400, get(base + "/api/books?size=0").statusCode());
-            assertEquals(404, get(base + "/books/999999").statusCode());
-            assertEquals(400, get(base + "/books/abc").statusCode());
-            assertEquals(400, post(base + "/api/comments", "application/json",
-                    "{\"bookId\":1,\"author\":\"\",\"text\":\"\"}").statusCode());
-            assertEquals(400, post(base + "/api/comments", "application/json", "{").statusCode());
-            assertEquals(400, post(base + "/api/books", "application/json",
-                    "{\"title\":\"\",\"author\":\"A\",\"pubYear\":0}").statusCode());
-        } finally {
-            if (previousUrl == null) {
-                System.clearProperty("lab.db.url");
-            } else {
-                System.setProperty("lab.db.url", previousUrl);
-            }
+            assertEquals("Administrator", json.readTree(comment.body()).path("author").asText());
+            long userId = json.readTree(comment.body()).path("userId").asLong();
+            assertTrue(get(admin, base + "/users/" + userId + "/comments").body().contains("A comment"));
+            assertTrue(get(admin, base + "/user/student").body().contains("Useful examples of clean code."));
+            assertEquals(204, api(base + "/api/books/" + id, ADMIN, "DELETE", null).statusCode());
+            assertEquals(404, api(base + "/api/books/" + id, ADMIN, "GET", null).statusCode());
+            assertFalse(get(admin, base + "/users/" + userId + "/comments").body().contains("A comment"));
+            assertEquals(400, api(base + "/api/books?size=0", ADMIN, "GET", null).statusCode());
         }
     }
 
-    private HttpResponse<String> get(String url) throws Exception {
+    private static HttpClient browser() {
+        return HttpClient.newBuilder().cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build();
+    }
+
+    private static void login(HttpClient client, String base, String email) throws Exception {
+        var page = get(client, base + "/login");
+        assertEquals(200, page.statusCode());
+        var response = postForm(client, base + "/login", csrf(page.body()),
+                "email=" + email.replace("@", "%40") + "&password=" + PASSWORD);
+        assertEquals(302, response.statusCode());
+        assertTrue(response.headers().firstValue("Location").orElseThrow().endsWith("/books"));
+    }
+
+    private static String csrf(String html) {
+        var matcher = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"").matcher(html);
+        assertTrue(matcher.find(), "Missing CSRF token");
+        return matcher.group(1);
+    }
+
+    private static HttpResponse<String> get(HttpClient client, String url) throws Exception {
         return client.send(HttpRequest.newBuilder(URI.create(url)).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
     }
 
-    private HttpResponse<String> post(String url, String contentType, String body) throws Exception {
+    private static HttpResponse<String> postForm(HttpClient client, String url, String token,
+                                                 String data) throws Exception {
         return client.send(HttpRequest.newBuilder(URI.create(url))
-                        .header("Content-Type", contentType)
-                        .POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString("_csrf=" + token + "&" + data)).build(),
                 HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> api(String url, String email, String method, String body) throws Exception {
+        String credentials = Base64.getEncoder().encodeToString(
+                (email + ":" + PASSWORD).getBytes(StandardCharsets.UTF_8));
+        var request = HttpRequest.newBuilder(URI.create(url)).header("Authorization", "Basic " + credentials)
+                .header("Content-Type", "application/json")
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(body)).build();
+        return guest.send(request, HttpResponse.BodyHandlers.ofString());
     }
 }

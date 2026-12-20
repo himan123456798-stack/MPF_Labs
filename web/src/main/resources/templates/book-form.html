@@ -9,8 +9,8 @@
 <body>
     <div th:replace="~{fragments/header :: header}"></div>
     <main>
-        <h1 th:text="#{title.addBook}">Додавання книги</h1>
-        <form th:action="@{/books}" th:object="${bookForm}" method="post">
+        <h1 th:text="${editId != null} ? 'Редагування книги' : #{title.addBook}">Додавання книги</h1>
+        <form th:action="${editId != null} ? @{/books/{id}/edit(id=${editId})} : @{/books}" th:object="${bookForm}" method="post">
             <p class="error" th:if="${#fields.hasAnyErrors()}" th:text="#{error.book}">Помилка</p>
             <label>
                 <span th:text="#{label.title}">Назва</span>
@@ -24,7 +24,7 @@
                 <span th:text="#{label.year}">Рік</span>
                 <input type="number" th:field="*{pubYear}" required min="1">
             </label>
-            <button type="submit" th:text="#{label.addBook}">Додати книгу</button>
+            <button type="submit" th:text="${editId != null} ? 'Зберегти' : #{label.addBook}">Додати книгу</button>
         </form>
         <p><a th:href="@{/books}" th:text="#{label.back}">До каталогу</a></p>
     </main>

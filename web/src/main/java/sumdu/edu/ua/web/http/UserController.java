@@ -26,11 +26,11 @@ public class UserController {
 
     @GetMapping("/user/{name}")
     public String userCommentsByName(@PathVariable String name, Model model) {
-        return render(users.findByUsername(name), model);
+        return render(users.findByNickname(name), model);
     }
 
     private String render(User user, Model model) {
-        model.addAttribute("username", user.username());
+        model.addAttribute("username", user.nickname());
         model.addAttribute("comments", comments.getCommentsByUser(user.id()));
         return "user-comments";
     }

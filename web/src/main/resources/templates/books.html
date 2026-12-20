@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="uk" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<html lang="uk" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,6 +24,12 @@
                     <span th:text="${book.author()}">Автор</span>
                     (<span th:text="${book.pubYear()}">2024</span>)
                 </a>
+                <div sec:authorize="hasRole('ADMIN')">
+                    <a th:href="@{/books/{id}/edit(id=${book.id()})}">Редагувати</a>
+                    <form th:action="@{/books/{id}/delete(id=${book.id()})}" method="post">
+                        <button class="secondary" type="submit">Видалити книгу</button>
+                    </form>
+                </div>
             </li>
         </ul>
         <p><span th:text="#{label.total}">Усього</span>: <span th:text="${total}">0</span></p>
@@ -33,7 +39,7 @@
             <a th:if="${hasNext}" th:href="@{/books(q=${q},page=${page + 1},size=${size},sort=${sort})}"
                th:text="#{label.next}">Наступна</a>
         </div>
-        <p><a class="button" th:href="@{/books/add}" th:text="#{label.addBook}">Додати книгу</a></p>
+        <p sec:authorize="hasRole('ADMIN')"><a class="button" th:href="@{/books/add}" th:text="#{label.addBook}">Додати книгу</a></p>
     </main>
 </body>
 </html>

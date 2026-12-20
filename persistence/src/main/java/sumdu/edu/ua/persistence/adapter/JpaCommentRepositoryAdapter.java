@@ -36,8 +36,8 @@ public class JpaCommentRepositoryAdapter implements CommentRepositoryPort {
     public Comment add(long bookId, String author, String text) {
         var book = books.findById(bookId)
                 .orElseThrow(() -> new NoSuchElementException("Book not found"));
-        var user = users.findByUsername(author)
-                .orElseGet(() -> users.save(new UserEntity(author)));
+        var user = users.findByEmail(author)
+                .orElseThrow(() -> new NoSuchElementException("User not found"));
         return toDomain(comments.save(new CommentEntity(book, user, text, clock.instant())));
     }
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="uk" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<html lang="uk" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,7 +24,7 @@
                 </strong>
                 <p th:text="${comment.text()}">Коментар</p>
                 <small th:text="${comment.createdAt()}">Дата</small>
-                <form th:action="@{/comments/delete}" method="post">
+                <form sec:authorize="hasRole('ADMIN')" th:action="@{/comments/delete}" method="post">
                     <input type="hidden" name="bookId" th:value="${book.id()}">
                     <input type="hidden" name="commentId" th:value="${comment.id()}">
                     <button class="secondary" type="submit" th:text="#{label.delete}">Видалити</button>
@@ -37,13 +37,10 @@
             <a th:if="${hasNext}" th:href="@{/comments(bookId=${book.id()},page=${page + 1})}"
                th:text="#{label.next}">Наступна</a>
         </div>
-        <h2 th:text="#{label.addComment}">Додати коментар</h2>
-        <form th:action="@{/comments}" method="post">
+        <h2 sec:authorize="hasRole('ADMIN')" th:text="#{label.addComment}">Додати коментар</h2>
+        <form sec:authorize="hasRole('ADMIN')" th:action="@{/comments}" method="post">
             <input type="hidden" name="bookId" th:value="${book.id()}">
-            <label>
-                <span th:text="#{label.author}">Автор</span>
-                <input name="author" required maxlength="64">
-            </label>
+            <p>Автор: <strong th:text="${currentUserNickname}"></strong></p>
             <label>
                 <span th:text="#{label.text}">Текст коментаря</span>
                 <textarea name="text" required maxlength="1000" rows="4"></textarea>

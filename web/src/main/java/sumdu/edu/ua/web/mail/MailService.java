@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 @Service
-public class MailService {
+public class MailService implements sumdu.edu.ua.core.port.VerificationMailPort {
 
     private static final Logger log = LoggerFactory.getLogger(MailService.class);
 
@@ -66,6 +66,17 @@ public class MailService {
             return;
         }
         sendHtml(adminEmail, "Нова книга в каталозі", html);
+    }
+
+    @Override
+    public void sendVerificationEmail(String email, String token) {
+        if (!enabled) {
+            throw new IllegalStateException("Enable MAIL_ENABLED for account verification");
+        }
+        String link = baseUrl + "/confirm?token=" + token;
+        sendHtml(email, "Підтвердження акаунта",
+                "<p>Для підтвердження акаунта відкрийте посилання:</p><a href=\""
+                        + link + "\">Підтвердити акаунт</a>");
     }
 
     public void sendHtml(String to, String subject, String html) {

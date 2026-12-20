@@ -35,7 +35,7 @@ public class CommentEntity {
     public CommentEntity(BookEntity book, UserEntity user, String text, Instant createdAt) {
         this.book = book;
         this.user = user;
-        this.author = user.getUsername();
+        this.author = user.getNickname();
         this.text = text;
         this.createdAt = createdAt;
         book.addComment(this);

@@ -42,9 +42,9 @@ public class CommentsController {
 
     @PostMapping
     public String add(@RequestParam long bookId,
-                      @RequestParam String author,
+                      java.security.Principal principal,
                       @RequestParam String text) {
-        var saved = comments.add(bookId, author, text);
+        var saved = comments.add(bookId, principal.getName(), text);
         log.info("Created comment id={} bookId={}", saved.id(), bookId);
         return "redirect:/comments?bookId=" + bookId;
     }

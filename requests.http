@@ -1,82 +1,32 @@
 @base = http://localhost:8080
+@admin = admin@example.com
+@reader = reader@example.com
 
-### Каталог книг JSON (200)
+### Гість - 401 Unauthorized
 GET {{base}}/api/books
 
-### Книга та відгуки (200)
-GET {{base}}/api/books/1
+### USER - 403 Forbidden (зареєструвати reader@example.com заздалегідь)
+GET {{base}}/api/books
+Authorization: Basic {{reader}} {{$processEnv LAB_READER_PASSWORD}}
 
-### Пошук, сортування та пагінація (200)
-GET {{base}}/api/books?q=java&page=0&size=10&sort=title
+### ADMIN - 200 OK
+GET {{base}}/api/books
+Authorization: Basic {{admin}} {{$processEnv LAB_ADMIN_PASSWORD}}
 
-### Додавання книги (201)
+### ADMIN - 201 Created
 POST {{base}}/api/books
+Authorization: Basic {{admin}} {{$processEnv LAB_ADMIN_PASSWORD}}
 Content-Type: application/json
 
 {
-    "title": "Spring MVC",
+    "title": "Spring Security",
     "author": "Student",
     "pubYear": 2024
 }
 
-### Додавання відгуку (201)
-POST {{base}}/api/comments
-Content-Type: application/json
+### ADMIN - search
+GET {{base}}/api/books?q=java&page=0&size=10&sort=title
+Authorization: Basic {{admin}} {{$processEnv LAB_ADMIN_PASSWORD}}
 
-{
-    "bookId": 1,
-    "author": "Leonid",
-    "text": "Interesting book"
-}
-
-> {% client.global.set("commentId", response.body.id); %}
-
-### Перевірка збереженого відгуку (200)
-GET {{base}}/api/books/1
-
-### Некоректний відгук (400)
-POST {{base}}/api/comments
-Content-Type: application/json
-
-{
-    "bookId": 1,
-    "author": "",
-    "text": ""
-}
-
-### Книга не знайдена (404)
-GET {{base}}/api/books/999999
-
-### Видалення створеного відгуку (204)
-DELETE {{base}}/api/comments/{{commentId}}?bookId=1
-
-### Перевірка видалення (200)
-GET {{base}}/api/books/1
-
-### Каталог Thymeleaf (HTML, 200)
-GET {{base}}/books?lang=uk
-
-### Форма книги (HTML, 200)
-GET {{base}}/books/add
-
-### Англійська локалізація (HTML, 200)
-GET {{base}}/books?lang=en
-
-### Французька локалізація (HTML, 200)
-GET {{base}}/books?lang=fr
-
-### Порожній результат пошуку (HTML, 200)
-GET {{base}}/books?q=nonexistent_lab6_book&lang=uk
-
-### Додавання через форму (302)
-POST {{base}}/books
-Content-Type: application/x-www-form-urlencoded
-
-title=Thymeleaf+Guide&author=Student&pubYear=2025
-
-
-### Lab 8: user comments by id
-GET http://localhost:8080/users/1/comments
-
-### Lab 8: user comments by username
-GET http://localhost:8080/user/student
+### Гість - перенаправлення на /login
+GET {{base}}/books

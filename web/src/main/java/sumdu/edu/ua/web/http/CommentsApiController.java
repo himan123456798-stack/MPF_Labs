@@ -21,14 +21,15 @@ public class CommentsApiController {
     }
 
     @PostMapping("/api/comments")
-    public ResponseEntity<Comment> addComment(@RequestBody CommentRequest request) {
-        Comment saved = create(request.bookId(), request.author(), request.text());
+    public ResponseEntity<Comment> addComment(@RequestBody CommentRequest request,
+                                               java.security.Principal principal) {
+        Comment saved = create(request.bookId(), principal.getName(), request.text());
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
     @PostMapping(path = "/books/{bookId}", consumes = "application/x-www-form-urlencoded")
     public ResponseEntity<Void> legacyForm(@PathVariable long bookId,
-                                           @RequestParam(required = false) String author,
+                                           java.security.Principal principal,
                                            @RequestParam(required = false) String text,
                                            @RequestParam(name = "_method", required = false) String method,
                                            @RequestParam(required = false) Long commentId) {
@@ -38,7 +39,7 @@ public class CommentsApiController {
             }
             remove(bookId, commentId);
         } else {
-            create(bookId, author, text);
+            create(bookId, principal.getName(), text);
         }
         return ResponseEntity.status(HttpStatus.FOUND)
                 .location(URI.create("/books/" + bookId)).build();
