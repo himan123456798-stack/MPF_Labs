@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Книга відгуків</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        form {
+            background: white;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+
+        input, textarea {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0 15px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-family: inherit;
+        }
+
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        button {
+            padding: 12px 24px;
+            background: #333;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        ul {
+            padding: 0;
+            list-style: none;
+        }
+
+        li {
+            padding: 15px;
+            margin-bottom: 10px;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            overflow-wrap: anywhere;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>Книга відгуків</h1>
+
+<form id="f">
+
+    <label for="author">Ваше ім'я</label>
+
+    <input id="author"
+           name="author"
+           placeholder="Введіть ваше ім'я"
+           required
+           maxlength="64">
+
+    <label for="text">Ваш відгук</label>
+
+    <textarea id="text"
+              name="text"
+              placeholder="Введіть текст відгуку"
+              required
+              maxlength="1000"></textarea>
+
+    <button type="submit">Надіслати відгук</button>
+
+</form>
+
+<p id="status"></p>
+
+<h2>Останні відгуки</h2>
+
+<ul id="list"></ul>
+
+<script>
+
+    const form = document.getElementById('f');
+    const status = document.getElementById('status');
+
+    async function load() {
+
+        try {
+            const response = await fetch('comments');
+
+            if (!response.ok) {
+                throw new Error('Помилка завантаження');
+            }
+
+            const comments = await response.json();
+
+            const list = document.getElementById('list');
+
+            list.innerHTML = '';
+
+            if (!comments.length) {
+                const li = document.createElement('li');
+                li.textContent = 'Ще немає відгуків';
+                list.appendChild(li);
+                return;
+            }
+
+            comments.forEach(comment => {
+
+                const li = document.createElement('li');
+
+                const author = document.createElement('strong');
+                author.textContent = comment.author;
+
+                const text = document.createElement('p');
+                text.textContent = comment.text;
+
+                li.appendChild(author);
+                li.appendChild(text);
+                list.appendChild(li);
+            });
+
+        } catch (error) {
+            status.textContent = error.message;
+        }
+    }
+
+    form.addEventListener('submit', async event => {
+
+        event.preventDefault();
+
+        const data = new URLSearchParams(
+            new FormData(form)
+        );
+
+        try {
+            const response = await fetch('comments', {
+                method: 'POST',
+                body: data
+            });
+
+            if (response.status === 204) {
+
+                form.reset();
+
+                status.textContent =
+                    'Відгук успішно додано!';
+
+                await load();
+
+            } else {
+
+                status.textContent =
+                    'Помилка. HTTP: ' + response.status;
+            }
+
+        } catch (error) {
+            status.textContent = error.message;
+        }
+    });
+
+    load();
+
+</script>
+
+</body>
+</html>
