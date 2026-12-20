@@ -54,7 +54,9 @@ public class JdbcCommentRepository implements CommentRepositoryPort {
             count.setLong(1, b);
             var items = new ArrayList<Comment>();
             try (var rs = s.executeQuery()) {
-                while (rs.next()) items.add(read(rs));
+                while (rs.next()) {
+                    items.add(read(rs));
+                }
             }
             try (var rs = count.executeQuery()) {
                 rs.next();
@@ -70,7 +72,9 @@ public class JdbcCommentRepository implements CommentRepositoryPort {
              var s = c.prepareStatement("DELETE FROM comments WHERE book_id=? AND id=?")) {
             s.setLong(1, b);
             s.setLong(2, id);
-            if (s.executeUpdate() == 0) throw new NoSuchElementException("Comment not found");
+            if (s.executeUpdate() == 0) {
+                throw new NoSuchElementException("Comment not found");
+            }
         } catch (SQLException e) {
             throw new RuntimeException(e);
         }

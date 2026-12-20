@@ -21,9 +21,13 @@ public class CatalogService {
     }
 
     public Book get(long id) {
-        if (id <= 0) throw new IllegalArgumentException("Invalid id");
+        if (id <= 0) {
+            throw new IllegalArgumentException("Invalid id");
+        }
         Book b = repo.findById(id);
-        if (b == null) throw new NoSuchElementException("Book not found");
+        if (b == null) {
+            throw new NoSuchElementException("Book not found");
+        }
         return b;
     }
 
@@ -32,13 +36,16 @@ public class CatalogService {
     }
 
     static String validate(String s, int max) {
-        if (s == null || s.isBlank() || s.trim().length() > max)
+        if (s == null || s.isBlank() || s.trim().length() > max) {
             throw new IllegalArgumentException("Invalid text field");
+        }
         return s.trim();
     }
 
     private int validateYear(int y) {
-        if (y <= 0) throw new IllegalArgumentException("Invalid year");
+        if (y <= 0) {
+            throw new IllegalArgumentException("Invalid year");
+        }
         return y;
     }
 }

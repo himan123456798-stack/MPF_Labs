@@ -18,7 +18,10 @@ public class ArchitectureTest {
     @Test
     void locations() {
         var c = new ClassFileImporter().withImportOption(new ImportOption.DoNotIncludeTests()).importPackages("sumdu.edu.ua");
-        classes().that().haveSimpleNameEndingWith("Servlet").should().resideInAPackage("..web..").check(c);
+        classes().that().areAnnotatedWith(org.springframework.web.bind.annotation.RestController.class)
+                .should().resideInAPackage("..web.http..").check(c);
+        noClasses().that().resideInAPackage("..web.http..")
+                .should().beAssignableTo(jakarta.servlet.http.HttpServlet.class).check(c);
         classes().that().haveSimpleNameStartingWith("Jdbc").should().resideInAPackage("..persistence..").check(c);
     }
 }

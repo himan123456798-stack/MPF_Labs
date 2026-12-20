@@ -4,7 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.web.servlet.ServletRegistrationBean;
+import org.springframework.web.servlet.DispatcherServlet;
+import sumdu.edu.ua.config.WebConfig;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
 import sumdu.edu.ua.core.port.CatalogRepositoryPort;
 import sumdu.edu.ua.core.port.CommentRepositoryPort;
@@ -44,16 +45,16 @@ class SpringBootIntegrationTest {
             assertEquals(ZoneOffset.UTC, context.getBean(Clock.class).getZone());
             assertEquals("7", context.getEnvironment().getProperty("catalog.default-page-size"));
 
-            var registration = context.getBean("booksServlet", ServletRegistrationBean.class);
-            assertTrue(registration.getUrlMappings().contains("/books/*"));
-            assertTrue(registration.getUrlMappings().contains("/api/books/*"));
+            assertNotNull(context.getBean(DispatcherServlet.class));
+            assertNotNull(context.getBean(WebConfig.class));
 
             int port = ((ServletWebServerApplicationContext) context).getWebServer().getPort();
             String base = "http://localhost:" + port;
 
-            var html = get(base + "/books");
-            assertEquals(200, html.statusCode());
-            assertTrue(html.body().contains("Clean Code"));
+            var books = get(base + "/books");
+            assertEquals(200, books.statusCode());
+            assertTrue(books.headers().firstValue("Content-Type").orElse("").contains("application/json"));
+            assertEquals("Clean Code", json.readTree(books.body()).path("items").get(0).path("title").asText());
 
             var list = get(base + "/api/books");
             assertEquals(200, list.statusCode());
@@ -67,13 +68,14 @@ class SpringBootIntegrationTest {
             long bookId = json.readTree(create.body()).path("id").asLong();
             assertTrue(bookId > 0);
 
-            var detail = get(base + "/api/books/" + bookId);
+            var detail = get(base + "/books/" + bookId);
             assertEquals(200, detail.statusCode());
             assertEquals("Spring Boot", json.readTree(detail.body()).path("book").path("title").asText());
 
-            var comment = post(base + "/books/" + bookId, "application/x-www-form-urlencoded",
-                    "author=Student&text=Spring+works");
-            assertEquals(302, comment.statusCode());
+            var comment = post(base + "/comments", "application/json",
+                    "{\"bookId\":" + bookId + ",\"author\":\"Student\",\"text\":\"Spring works\"}");
+            assertEquals(201, comment.statusCode());
+            assertEquals("Spring works", json.readTree(comment.body()).path("text").asText());
             JsonNode comments = json.readTree(get(base + "/api/books/" + bookId).body())
                     .path("comments").path("items");
             assertEquals(1, comments.size());
@@ -88,7 +90,13 @@ class SpringBootIntegrationTest {
                     .path("comments").path("total").asInt());
 
             assertEquals(400, get(base + "/api/books?size=0").statusCode());
-            assertEquals(404, get(base + "/api/books/999999").statusCode());
+            assertEquals(404, get(base + "/books/999999").statusCode());
+            assertEquals(400, get(base + "/books/abc").statusCode());
+            assertEquals(400, post(base + "/comments", "application/json",
+                    "{\"bookId\":" + bookId + ",\"author\":\"\",\"text\":\"\"}").statusCode());
+            assertEquals(400, post(base + "/comments", "application/json", "{").statusCode());
+            assertEquals(400, post(base + "/api/books", "application/json",
+                    "{\"title\":\"\",\"author\":\"A\",\"pubYear\":0}").statusCode());
         } finally {
             if (previousUrl == null) {
                 System.clearProperty("lab.db.url");

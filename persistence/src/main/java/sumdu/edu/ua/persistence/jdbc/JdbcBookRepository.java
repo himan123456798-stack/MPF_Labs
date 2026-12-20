@@ -34,7 +34,9 @@ public class JdbcBookRepository implements CatalogRepositoryPort {
             count.setString(2, pattern);
             var items = new ArrayList<Book>();
             try (var rs = s.executeQuery()) {
-                while (rs.next()) items.add(read(rs));
+                while (rs.next()) {
+                    items.add(read(rs));
+                }
             }
             try (var rs = count.executeQuery()) {
                 rs.next();

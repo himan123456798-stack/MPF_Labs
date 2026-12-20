@@ -1,15 +1,26 @@
+@base = http://localhost:8080
 
-### Отримання каталогу книг
-GET http://localhost:8080/api/books
+### Каталог книг (200)
+GET {{base}}/books
 
-### Перевірка path-параметра
-GET http://localhost:8080/api/books/1
+### Книга та відгуки (200)
+GET {{base}}/books/1
 
-### Перевірка query-параметрів
-GET http://localhost:8080/api/books?q=java&page=0&size=10
+### Пошук, сортування та пагінація (200)
+GET {{base}}/api/books?q=java&page=0&size=10&sort=title
 
-### Додавання коментаря
-POST http://localhost:8080/api/comments
+### Додавання книги (201)
+POST {{base}}/api/books
+Content-Type: application/json
+
+{
+    "title": "Spring MVC",
+    "author": "Student",
+    "pubYear": 2024
+}
+
+### Додавання відгуку (201)
+POST {{base}}/comments
 Content-Type: application/json
 
 {
@@ -18,8 +29,26 @@ Content-Type: application/json
     "text": "Interesting book"
 }
 
-### Видалення коментаря
-DELETE http://localhost:8080/api/comments/5?bookId=1
+> {% client.global.set("commentId", response.body.id); %}
 
-### Перевірка обробки помилок
-GET http://localhost:8080/api/books/abc
+### Перевірка збереженого відгуку (200)
+GET {{base}}/books/1
+
+### Некоректний відгук (400)
+POST {{base}}/comments
+Content-Type: application/json
+
+{
+    "bookId": 1,
+    "author": "",
+    "text": ""
+}
+
+### Книга не знайдена (404)
+GET {{base}}/books/999999
+
+### Видалення створеного відгуку (204)
+DELETE {{base}}/api/comments/{{commentId}}?bookId=1
+
+### Перевірка видалення (200)
+GET {{base}}/books/1
