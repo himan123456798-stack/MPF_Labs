@@ -1,10 +1,13 @@
 package sumdu.edu.ua.persistence.jdbc;
 
+import org.springframework.stereotype.Repository;
+
 import sumdu.edu.ua.core.domain.*;
 import sumdu.edu.ua.core.port.*;
 import java.sql.*;
 import java.util.*;
 
+@Repository
 public class JdbcBookRepository implements CatalogRepositoryPort {
 
     private Book read(ResultSet r) throws SQLException {

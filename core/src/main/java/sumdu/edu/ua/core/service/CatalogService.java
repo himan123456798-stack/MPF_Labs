@@ -1,10 +1,13 @@
 package sumdu.edu.ua.core.service;
 
+import org.springframework.stereotype.Service;
+
 import sumdu.edu.ua.core.domain.*;
 import sumdu.edu.ua.core.port.*;
 
 import java.util.NoSuchElementException;
 
+@Service
 public class CatalogService {
 
     private final CatalogRepositoryPort repo;

@@ -1,11 +1,14 @@
 package sumdu.edu.ua.persistence.jdbc;
 
+import org.springframework.stereotype.Repository;
+
 import sumdu.edu.ua.core.domain.*;
 import sumdu.edu.ua.core.port.*;
 import java.sql.*;
 import java.util.*;
 import java.time.OffsetDateTime;
 
+@Repository
 public class JdbcCommentRepository implements CommentRepositoryPort {
 
     private Comment read(ResultSet r) throws SQLException {

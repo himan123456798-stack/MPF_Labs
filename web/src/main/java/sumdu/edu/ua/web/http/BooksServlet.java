@@ -16,12 +16,14 @@ public class BooksServlet extends HttpServlet {
             .registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
-    private CatalogService catalog() {
-        return (CatalogService) getServletContext().getAttribute("catalog");
-    }
+    private final CatalogService catalog;
+    private final CommentService comments;
+    private final int defaultPageSize;
 
-    private CommentService comments() {
-        return (CommentService) getServletContext().getAttribute("comments");
+    public BooksServlet(CatalogService catalog, CommentService comments, int defaultPageSize) {
+        this.catalog = catalog;
+        this.comments = comments;
+        this.defaultPageSize = defaultPageSize;
     }
 
     private String param(HttpServletRequest r, String k, String d) {
@@ -29,7 +31,7 @@ public class BooksServlet extends HttpServlet {
     }
 
     private PageRequest page(HttpServletRequest r) {
-        return new PageRequest(Integer.parseInt(param(r, "page", "0")), Integer.parseInt(param(r, "size", "10")), param(r, "sort", "id"));
+        return new PageRequest(Integer.parseInt(param(r, "page", "0")), Integer.parseInt(param(r, "size", String.valueOf(defaultPageSize))), param(r, "sort", "id"));
     }
 
     private String esc(Object s) {
@@ -57,15 +59,15 @@ public class BooksServlet extends HttpServlet {
         if (api(r)) {
             s.setContentType("application/json;charset=UTF-8");
             Object data = list
-                    ? catalog().search(r.getParameter("q"), page(r))
-                    : Map.of("book", catalog().get(id(r)), "comments", comments().list(id(r), page(r)));
+                    ? catalog.search(r.getParameter("q"), page(r))
+                    : Map.of("book", catalog.get(id(r)), "comments", comments.list(id(r), page(r)));
             json.writeValue(s.getWriter(), data);
             return;
         }
         s.setContentType("text/html;charset=UTF-8");
         StringBuilder h = new StringBuilder("<!doctype html><html lang='uk'><meta charset='UTF-8'><title>Каталог книг</title><body>");
         if (list) {
-            var p = catalog().search(r.getParameter("q"), page(r));
+            var p = catalog.search(r.getParameter("q"), page(r));
             h.append("<h1>Каталог книг</h1><form>Пошук <input name='q' value='"
                     + esc(param(r, "q", ""))
                     + "'> Сторінка <input name='page' value='"
@@ -91,8 +93,8 @@ public class BooksServlet extends HttpServlet {
             h.append("</ul>");
         } else {
             long b = id(r);
-            Book book = catalog().get(b);
-            var p = comments().list(b, page(r));
+            Book book = catalog.get(b);
+            var p = comments.list(b, page(r));
             h.append("<h1>"
                     + esc(book.title())
                     + "</h1><p>"
@@ -124,7 +126,7 @@ public class BooksServlet extends HttpServlet {
                 throw new IllegalArgumentException("Invalid JSON", e);
             }
             if (n == null || !n.isObject()) throw new IllegalArgumentException("Invalid JSON");
-            var b = catalog().add(n.path("title").asText(null), n.path("author").asText(null), n.path("pubYear").asInt());
+            var b = catalog.add(n.path("title").asText(null), n.path("author").asText(null), n.path("pubYear").asInt());
             s.setStatus(201);
             s.setContentType("application/json;charset=UTF-8");
             json.writeValue(s.getWriter(), b);
@@ -133,10 +135,10 @@ public class BooksServlet extends HttpServlet {
         long b = id(r);
         if ("delete".equalsIgnoreCase(r.getParameter("_method"))) {
             long c = Long.parseLong(r.getParameter("commentId"));
-            comments().delete(b, c);
+            comments.delete(b, c);
             log.info("Deleted comment id={} bookId={}", c, b);
         } else {
-            var c = comments().add(b, r.getParameter("author"), r.getParameter("text"));
+            var c = comments.add(b, r.getParameter("author"), r.getParameter("text"));
             log.info("Created comment id={} bookId={} author={} length={}", c.id(), b, c.author(), c.text().length());
         }
         s.sendRedirect("/books/" + b);
@@ -144,7 +146,7 @@ public class BooksServlet extends HttpServlet {
 
     protected void doDelete(HttpServletRequest r, HttpServletResponse s) {
         long b = id(r), c = Long.parseLong(r.getParameter("commentId"));
-        comments().delete(b, c);
+        comments.delete(b, c);
         log.info("Deleted comment id={} bookId={}", c, b);
         s.setStatus(204);
     }

@@ -1,0 +1,112 @@
+package sumdu.edu.ua.web.integration;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.web.servlet.ServletRegistrationBean;
+import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import sumdu.edu.ua.core.port.CatalogRepositoryPort;
+import sumdu.edu.ua.core.port.CommentRepositoryPort;
+import sumdu.edu.ua.core.service.CatalogService;
+import sumdu.edu.ua.core.service.CommentService;
+import sumdu.edu.ua.web.AppInit;
+import sumdu.edu.ua.web.StartupDiagnostics;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Clock;
+import java.time.ZoneOffset;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class SpringBootIntegrationTest {
+
+    private final HttpClient client = HttpClient.newHttpClient();
+    private final ObjectMapper json = new ObjectMapper();
+
+    @Test
+    void contextAndHttpContracts() throws Exception {
+        String previousUrl = System.getProperty("lab.db.url");
+        System.setProperty("lab.db.url", "jdbc:h2:mem:lab4_" + UUID.randomUUID()
+                + ";DB_CLOSE_DELAY=-1");
+
+        try (var context = new SpringApplicationBuilder(AppInit.class)
+                .run("--server.port=0", "--catalog.default-page-size=7")) {
+            assertNotNull(context.getBean(CatalogRepositoryPort.class));
+            assertNotNull(context.getBean(CommentRepositoryPort.class));
+            assertNotNull(context.getBean(CatalogService.class));
+            assertNotNull(context.getBean(CommentService.class));
+            assertNotNull(context.getBean(StartupDiagnostics.class));
+            assertEquals(ZoneOffset.UTC, context.getBean(Clock.class).getZone());
+            assertEquals("7", context.getEnvironment().getProperty("catalog.default-page-size"));
+
+            var registration = context.getBean("booksServlet", ServletRegistrationBean.class);
+            assertTrue(registration.getUrlMappings().contains("/books/*"));
+            assertTrue(registration.getUrlMappings().contains("/api/books/*"));
+
+            int port = ((ServletWebServerApplicationContext) context).getWebServer().getPort();
+            String base = "http://localhost:" + port;
+
+            var html = get(base + "/books");
+            assertEquals(200, html.statusCode());
+            assertTrue(html.body().contains("Clean Code"));
+
+            var list = get(base + "/api/books");
+            assertEquals(200, list.statusCode());
+            JsonNode page = json.readTree(list.body());
+            assertEquals(2, page.path("total").asInt());
+            assertEquals(7, page.path("request").path("size").asInt());
+
+            var create = post(base + "/api/books", "application/json",
+                    "{\"title\":\"Spring Boot\",\"author\":\"Lab 4\",\"pubYear\":2024}");
+            assertEquals(201, create.statusCode());
+            long bookId = json.readTree(create.body()).path("id").asLong();
+            assertTrue(bookId > 0);
+
+            var detail = get(base + "/api/books/" + bookId);
+            assertEquals(200, detail.statusCode());
+            assertEquals("Spring Boot", json.readTree(detail.body()).path("book").path("title").asText());
+
+            var comment = post(base + "/books/" + bookId, "application/x-www-form-urlencoded",
+                    "author=Student&text=Spring+works");
+            assertEquals(302, comment.statusCode());
+            JsonNode comments = json.readTree(get(base + "/api/books/" + bookId).body())
+                    .path("comments").path("items");
+            assertEquals(1, comments.size());
+            assertEquals("Spring works", comments.get(0).path("text").asText());
+            long commentId = comments.get(0).path("id").asLong();
+
+            var deletion = client.send(HttpRequest.newBuilder(URI.create(base + "/api/books/"
+                            + bookId + "?commentId=" + commentId)).DELETE().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(204, deletion.statusCode());
+            assertEquals(0, json.readTree(get(base + "/api/books/" + bookId).body())
+                    .path("comments").path("total").asInt());
+
+            assertEquals(400, get(base + "/api/books?size=0").statusCode());
+            assertEquals(404, get(base + "/api/books/999999").statusCode());
+        } finally {
+            if (previousUrl == null) {
+                System.clearProperty("lab.db.url");
+            } else {
+                System.setProperty("lab.db.url", previousUrl);
+            }
+        }
+    }
+
+    private HttpResponse<String> get(String url) throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create(url)).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> post(String url, String contentType, String body) throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create(url))
+                        .header("Content-Type", contentType)
+                        .POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+}

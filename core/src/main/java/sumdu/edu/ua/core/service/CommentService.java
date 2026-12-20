@@ -1,5 +1,7 @@
 package sumdu.edu.ua.core.service;
 
+import org.springframework.stereotype.Service;
+
 import sumdu.edu.ua.core.domain.Comment;
 import sumdu.edu.ua.core.domain.Page;
 import sumdu.edu.ua.core.domain.PageRequest;
@@ -9,6 +11,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.NoSuchElementException;
 
+@Service
 public class CommentService {
 
     private final CommentRepositoryPort repo;
