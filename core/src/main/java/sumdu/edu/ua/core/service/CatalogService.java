@@ -6,6 +6,7 @@ import sumdu.edu.ua.core.port.*;
 import java.util.NoSuchElementException;
 
 public class CatalogService {
+
     private final CatalogRepositoryPort repo;
 
     public CatalogService(CatalogRepositoryPort repo) {

@@ -1,4 +1,3 @@
-
 # MPF_Labs
 
 Лабораторні роботи з дисципліни «Сучасні фреймворки програмування».
@@ -8,6 +7,7 @@
 - Java 21
 - Maven
 - Jetty 11
+- Javalin 6.2.0
 - Jakarta Servlet API
 - JDBC
 - H2 Database
@@ -40,6 +40,18 @@
 - Логування INFO, WARN та ERROR.
 - Автоматизовані тести JUnit та ArchUnit.
 
+### Лабораторна робота 3. Мікрофреймворк Javalin
+
+- Реалізація HTTP-рівня на Javalin 6.2.0.
+- Повторне використання доменних моделей, сервісів та JDBC-репозиторіїв.
+- REST-маршрути GET, POST і DELETE, query- та path-параметри через Context.
+- JSON-відповіді та HTTP-статуси.
+- Middleware `app.before()` для логування запитів.
+- Централізована обробка винятків через `app.exception()`.
+- HTML-клієнт каталогу на JavaScript Fetch API.
+- Інтеграційний тест HTTP-маршрутів із тимчасовою H2 у пам'яті.
+- Форматування вихідного коду попередніх робіт без зміни бізнес-логіки.
+
 ## Структура проєкту
 
     MPF_Labs/
@@ -55,7 +67,7 @@
     |-- web/
     |   |-- src/main/java/
     |   |-- src/main/resources/
-    |   |-- src/main/webapp/
+    |   |-- src/main/webapp/  (Servlet API, ЛР 2)
     |   |-- src/test/java/
     |   `-- pom.xml
     |-- .gitignore
@@ -76,27 +88,59 @@
 mvn clean install
 ```
 
-## Запуск застосунку
+## Запуск застосунку (ЛР 3)
+
+З кореня проєкту, після `mvn clean install`:
 
 ```bash
-mvn -pl web jetty:run
+mvn -pl web exec:java
 ```
 
-Каталог книг: http://localhost:8080/books
+Або запустіть `sumdu.edu.ua.web.JavalinBookApp.main()` в IntelliJ IDEA
+з робочим каталогом, що відповідає кореню проєкту.
 
-## HTTP-контракти
+- http://localhost:8080/ — перевірка запуску.
+- http://localhost:8080/books — HTML-каталог.
+- http://localhost:8080/api/books — REST API.
 
-| Метод | URL | Призначення |
-|---|---|---|
-| GET | /books | Каталог книг |
-| GET | /books/{id} | Сторінка окремої книги |
+За замовчуванням H2 використовує `./data/catalog.mv.db`.
+Схема та початкові книги створюються автоматично. Попередні класи Servlet API
+збережено для порівняння; у ЛР 3 вони не реєструються в сервері Javalin.
+Для запуску старої WAR-версії використовуйте коміт/гілку ЛР 2.
+
+## HTTP-контракти (ЛР 3)
+
+| Метод | URL | Призначення | Статус |
+|---|---|---|---|
+| GET | `/api/books` | Пошук і пагінація книг | 200 |
+| GET | `/api/books/{id}` | Книга та її коментарі | 200 |
+| POST | `/api/books` | Додавання книги | 201 |
+| GET | `/api/books/{id}/comments` | Коментарі до книги | 200 |
+| POST | `/api/comments` | Додавання коментаря | 201 |
+| DELETE | `/api/comments/{id}?bookId=1` | Видалення коментаря | 204 |
+| DELETE | `/api/books/{id}/comments/{commentId}` | Альтернативний маршрут видалення | 204 |
+
+Також збережено DELETE-контракт ЛР 2: `/api/books/{id}?commentId=1`.
 
 Параметри каталогу:
 
-- q - пошуковий запит.
-- page - номер сторінки.
-- size - кількість записів на сторінці.
-- sort - параметр сортування.
+- `q` — пошуковий запит.
+- `page` — номер сторінки, починаючи з 0.
+- `size` — кількість записів на сторінці (1–100).
+- `sort` — `id`, `title`, `author` або `pubYear`.
+
+Приклад тіла POST `/api/comments`:
+
+```json
+{
+    "bookId": 1,
+    "author": "Student",
+    "text": "Interesting book"
+}
+```
+
+Для видалення вкажіть ID створеного коментаря та ID його книги.
+Обмеження видалення протягом 24 годин збережено.
 
 ## Тестування
 
