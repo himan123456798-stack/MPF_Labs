@@ -13,7 +13,8 @@
 - Thymeleaf, i18n (лабораторна 6)
 - FreeMarker, Spring Boot Starter Mail, Gmail SMTP (лабораторна 7)
 - Jakarta Servlet API
-- JDBC
+- JDBC (лабораторні 1-7)
+- Jakarta Persistence, Hibernate, Spring Data JPA, Flyway (лабораторна 8)
 - H2 Database
 - Jackson
 - SLF4J
@@ -115,6 +116,20 @@
 Для перевірки відкрити `/books/add`, додати книгу з роком 1998 та перевірити лист у Gmail і журнал застосунку.
 Якщо SMTP поверне помилку, книга вже збережена; не повторювати додавання без перевірки каталогу.
 
+### Лабораторна робота 8. Дані та персистентність
+
+- Заміна власних JDBC-репозиторіїв на Spring Data JPA та Hibernate.
+- `BookEntity`, `UserEntity`, `CommentEntity` у persistence; доменні моделі та порти залишаються у core.
+- Зв’язки OneToMany / ManyToOne, LAZY, CascadeType.ALL для книги та її коментарів.
+- Flyway: `V1__init.sql`, `V2__update.sql`, `V3__seed.sql` (структура, користувачі, початкові дані).
+- Транзакційні сервіси, JPA-адаптери та сторінка коментарів користувача `/users/{id}/comments` або `/user/{name}`.
+- Збережено пошук, пагінацію, локалізацію, FreeMarker для листів та правило видалення коментарів протягом 24 годин.
+- Автор коментаря автоматично зіставляється з користувачем за іменем; це демонстраційна модель без автентифікації. Паролі позначено `{disabled}`.
+- Нова БД `data/catalog-lab8.mv.db` не перезаписує БД попередньої роботи; старі дані автоматично не імпортуються.
+- H2 Console: http://localhost:8080/h2-console, JDBC URL `jdbc:h2:file:./data/catalog-lab8`, user `sa`, пароль порожній.
+- Для перевірки відкрити `/user/student`, додати коментар від `student` до будь-якої книги та повторити перегляд.
+- Гілка: `lab8-jpa-flyway`.
+
 ## Структура проєкту
 
     MPF_Labs/
@@ -142,7 +157,7 @@
 | Модуль | Призначення |
 |---|---|
 | core | Доменні моделі, порти та бізнес-логіка |
-| persistence | Доступ до бази даних через JDBC |
+| persistence | Доступ до бази даних через Spring Data JPA, Hibernate та Flyway |
 | web | HTTP-інтерфейс та обробка запитів |
 
 ## Збірка проєкту
@@ -163,7 +178,7 @@ java -jar web/target/web-1.0-SNAPSHOT.war
 
 REST API: http://localhost:8080/api/books
 
-Порт, назва застосунку та розмір сторінки за замовчуванням налаштовуються в `application.properties`. База H2 створюється в `data/catalog.mv.db` відносно робочої директорії; за потреби шлях можна перевизначити JVM-параметром `-Dlab.db.url=...`.
+Порт, назва застосунку та розмір сторінки за замовчуванням налаштовуються в `application.properties`. База H2 створюється в `data/catalog-lab8.mv.db` відносно робочої директорії; за потреби шлях можна перевизначити JVM-параметром `-Dlab.db.url=...`.
 
 Spring Boot Parent підключено в кореневому POM. У поточній версії маршрути обробляє Spring MVC, а `DispatcherServlet` реєструється автоматично. HTML-сторінки формуються Thymeleaf; REST API окремо повертає JSON. Попередні роботи збережено в їхніх Git-гілках.
 
@@ -178,6 +193,9 @@ Spring Boot Parent підключено в кореневому POM. У пото
 | POST | /comments, /comments/delete | Додавання або видалення коментаря (302) |
 | GET | /books/{id} | Перенаправлення до коментарів (302) |
 | GET | /api/books, /api/books/{id} | Каталог або книга з коментарями (JSON) |
+| GET | /users/{id}/comments, /user/{name} | Коментарі користувача (HTML) |
+| PUT | /api/books/{id} | Оновлення книги (JSON) |
+| DELETE | /api/books/{id} | Видалення книги та її коментарів (204, без commentId) |
 | POST | /api/books, /api/comments | Створення книги або коментаря (JSON, 201) |
 | DELETE | /api/comments/{id}?bookId={bookId} | Видалення відгуку (204) |
 | DELETE | /api/books/{id}?commentId={commentId} | Сумісний маршрут видалення |

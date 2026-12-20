@@ -1,6 +1,7 @@
 package sumdu.edu.ua.core.service;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import sumdu.edu.ua.core.domain.Comment;
 import sumdu.edu.ua.core.domain.Page;
@@ -9,9 +10,11 @@ import sumdu.edu.ua.core.port.CommentRepositoryPort;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.NoSuchElementException;
 
 @Service
+@Transactional(readOnly = true)
 public class CommentService {
 
     private final CommentRepositoryPort repo;
@@ -26,6 +29,7 @@ public class CommentService {
         this.clock = clock;
     }
 
+    @Transactional
     public Comment add(long bookId, String author, String text) {
         catalog.get(bookId);
 
@@ -42,6 +46,14 @@ public class CommentService {
         return repo.list(bookId, p);
     }
 
+    public List<Comment> getCommentsByUser(long userId) {
+        if (userId <= 0) {
+            throw new IllegalArgumentException("Invalid user id");
+        }
+        return repo.findByUserId(userId);
+    }
+
+    @Transactional
     public void delete(long bookId, long id) {
         catalog.get(bookId);
 

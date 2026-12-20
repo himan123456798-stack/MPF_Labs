@@ -17,6 +17,12 @@ class CommentServiceTest {
             public Book add(String t, String a, int y) {
                 throw new UnsupportedOperationException();
             }
+            public Book update(long id, String t, String a, int y) {
+                throw new UnsupportedOperationException();
+            }
+            public void delete(long id) {
+                throw new UnsupportedOperationException();
+            }
             public Page<Book> search(String q, PageRequest p) {
                 throw new UnsupportedOperationException();
             }
@@ -31,6 +37,9 @@ class CommentServiceTest {
                 deleted = true;
             }
             public Comment add(long b, String a, String t) {
+                throw new UnsupportedOperationException();
+            }
+            public java.util.List<Comment> findByUserId(long id) {
                 throw new UnsupportedOperationException();
             }
             public Page<Comment> list(long b, PageRequest p) {

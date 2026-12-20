@@ -1,13 +1,17 @@
 package sumdu.edu.ua.core.service;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import sumdu.edu.ua.core.domain.*;
-import sumdu.edu.ua.core.port.*;
+import sumdu.edu.ua.core.domain.Book;
+import sumdu.edu.ua.core.domain.Page;
+import sumdu.edu.ua.core.domain.PageRequest;
+import sumdu.edu.ua.core.port.CatalogRepositoryPort;
 
 import java.util.NoSuchElementException;
 
 @Service
+@Transactional(readOnly = true)
 public class CatalogService {
 
     private final CatalogRepositoryPort repo;
@@ -31,8 +35,21 @@ public class CatalogService {
         return b;
     }
 
+    @Transactional
     public Book add(String title, String author, int year) {
         return repo.add(validate(title, 255), validate(author, 255), validateYear(year));
+    }
+
+    @Transactional
+    public Book update(long id, String title, String author, int year) {
+        get(id);
+        return repo.update(id, validate(title, 255), validate(author, 255), validateYear(year));
+    }
+
+    @Transactional
+    public void delete(long id) {
+        get(id);
+        repo.delete(id);
     }
 
     static String validate(String s, int max) {

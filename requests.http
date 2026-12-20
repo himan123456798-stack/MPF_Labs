@@ -73,3 +73,10 @@ POST {{base}}/books
 Content-Type: application/x-www-form-urlencoded
 
 title=Thymeleaf+Guide&author=Student&pubYear=2025
+
+
+### Lab 8: user comments by id
+GET http://localhost:8080/users/1/comments
+
+### Lab 8: user comments by username
+GET http://localhost:8080/user/student

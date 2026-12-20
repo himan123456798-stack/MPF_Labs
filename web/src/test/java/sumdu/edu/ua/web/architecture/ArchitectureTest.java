@@ -22,6 +22,7 @@ public class ArchitectureTest {
                 .should().resideInAPackage("..web.http..").check(c);
         noClasses().that().resideInAPackage("..web.http..")
                 .should().beAssignableTo(jakarta.servlet.http.HttpServlet.class).check(c);
-        classes().that().haveSimpleNameStartingWith("Jdbc").should().resideInAPackage("..persistence..").check(c);
+        noClasses().that().resideInAPackage("sumdu.edu.ua..")
+                .should().dependOnClassesThat().resideInAnyPackage("java.sql..", "javax.sql..").check(c);
     }
 }

@@ -1,19 +1,16 @@
 package sumdu.edu.ua.config;
 
-import jakarta.annotation.PostConstruct;
+import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import sumdu.edu.ua.persistence.jdbc.DbInit;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
 import java.time.Clock;
 
 @Configuration
+@EntityScan("sumdu.edu.ua.persistence.entity")
+@EnableJpaRepositories("sumdu.edu.ua.persistence.repository")
 public class Beans {
-
-    @PostConstruct
-    public void initializeDatabase() {
-        DbInit.init();
-    }
 
     @Bean
     public Clock clock() {

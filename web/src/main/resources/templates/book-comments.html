@@ -15,7 +15,13 @@
         <p th:if="${#lists.isEmpty(comments)}" th:text="#{label.noComments}">Немає коментарів</p>
         <ul class="items" th:unless="${#lists.isEmpty(comments)}">
             <li th:each="comment : ${comments}">
-                <strong th:text="${comment.author()}">Автор</strong>
+                <strong>
+                    <a th:if="${comment.userId() != null}"
+                       th:href="@{/users/{id}/comments(id=${comment.userId()})}"
+                       th:text="${comment.author()}">Автор</a>
+                    <span th:if="${comment.userId() == null}"
+                          th:text="${comment.author()}">Автор</span>
+                </strong>
                 <p th:text="${comment.text()}">Коментар</p>
                 <small th:text="${comment.createdAt()}">Дата</small>
                 <form th:action="@{/comments/delete}" method="post">

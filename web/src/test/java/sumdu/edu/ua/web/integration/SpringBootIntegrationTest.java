@@ -3,6 +3,7 @@ package sumdu.edu.ua.web.integration;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.flywaydb.core.Flyway;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.web.servlet.DispatcherServlet;
 import sumdu.edu.ua.config.WebConfig;
@@ -32,12 +33,13 @@ class SpringBootIntegrationTest {
     @Test
     void contextAndHttpContracts() throws Exception {
         String previousUrl = System.getProperty("lab.db.url");
-        System.setProperty("lab.db.url", "jdbc:h2:mem:lab6_" + UUID.randomUUID()
+        System.setProperty("lab.db.url", "jdbc:h2:mem:lab8_" + UUID.randomUUID()
                 + ";DB_CLOSE_DELAY=-1");
 
         try (var context = new SpringApplicationBuilder(AppInit.class)
                 .run("--server.port=0", "--catalog.default-page-size=7",
                         "--app.mail.enabled=false")) {
+            assertEquals(3, context.getBean(Flyway.class).info().applied().length);
             assertNotNull(context.getBean(CatalogRepositoryPort.class));
             assertNotNull(context.getBean(CommentRepositoryPort.class));
             assertNotNull(context.getBean(CatalogService.class));
@@ -90,6 +92,18 @@ class SpringBootIntegrationTest {
             assertEquals(1, comments.size());
             assertEquals("Spring works", comments.get(0).path("text").asText());
             long commentId = comments.get(0).path("id").asLong();
+            long userId = comments.get(0).path("userId").asLong();
+            assertTrue(userId > 0);
+            var userView = get(base + "/users/" + userId + "/comments");
+            assertEquals(200, userView.statusCode());
+            assertTrue(userView.body().contains("Spring works"));
+            assertTrue(get(base + "/user/Student").body().contains("Spring works"));
+            var seeded = get(base + "/user/student");
+            assertTrue(seeded.body().contains("Useful examples of clean code."));
+            assertTrue(seeded.body().contains("A practical Java reference."));
+            assertFalse(seeded.body().contains("Spring works"));
+            assertTrue(get(base + "/user/reader").body().contains("Немає коментарів"));
+            assertEquals(404, get(base + "/users/999999/comments").statusCode());
 
             var deletion = client.send(HttpRequest.newBuilder(URI.create(base + "/api/books/"
                             + bookId + "?commentId=" + commentId)).DELETE().build(),
@@ -112,6 +126,8 @@ class SpringBootIntegrationTest {
             var commentsView = get(base + "/comments?bookId=" + bookId);
             assertEquals(200, commentsView.statusCode());
             assertTrue(commentsView.body().contains("Thymeleaf comment"));
+            assertTrue(commentsView.body().contains("/users/" + userId + "/comments"));
+            assertTrue(get(base + "/users/" + userId + "/comments").body().contains("Thymeleaf comment"));
             long formCommentId = json.readTree(get(base + "/api/books/" + bookId).body())
                     .path("comments").path("items").get(0).path("id").asLong();
             assertEquals(302, post(base + "/comments/delete", "application/x-www-form-urlencoded",
@@ -127,11 +143,25 @@ class SpringBootIntegrationTest {
                     HttpResponse.BodyHandlers.ofString());
             assertTrue(englishCookie.body().contains("Add a book"));
 
+            var updated = client.send(HttpRequest.newBuilder(URI.create(base + "/api/books/" + bookId))
+                            .header("Content-Type", "application/json")
+                            .PUT(HttpRequest.BodyPublishers.ofString(
+                                    "{\"title\":\"Updated book\",\"author\":\"Student\",\"pubYear\":2026}"))
+                            .build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, updated.statusCode());
+            assertEquals("Updated book", json.readTree(updated.body()).path("title").asText());
+            assertEquals(201, post(base + "/api/comments", "application/json",
+                    "{\"bookId\":" + bookId + ",\"author\":\"Student\",\"text\":\"Cascade test\"}").statusCode());
+            assertEquals(204, client.send(HttpRequest.newBuilder(URI.create(base + "/api/books/" + bookId))
+                    .DELETE().build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+            assertEquals(404, get(base + "/api/books/" + bookId).statusCode());
+            assertFalse(get(base + "/users/" + userId + "/comments").body().contains("Cascade test"));
+
             assertEquals(400, get(base + "/api/books?size=0").statusCode());
             assertEquals(404, get(base + "/books/999999").statusCode());
             assertEquals(400, get(base + "/books/abc").statusCode());
             assertEquals(400, post(base + "/api/comments", "application/json",
-                    "{\"bookId\":" + bookId + ",\"author\":\"\",\"text\":\"\"}").statusCode());
+                    "{\"bookId\":1,\"author\":\"\",\"text\":\"\"}").statusCode());
             assertEquals(400, post(base + "/api/comments", "application/json", "{").statusCode());
             assertEquals(400, post(base + "/api/books", "application/json",
                     "{\"title\":\"\",\"author\":\"A\",\"pubYear\":0}").statusCode());

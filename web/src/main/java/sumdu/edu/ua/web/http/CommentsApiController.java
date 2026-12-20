@@ -50,7 +50,7 @@ public class CommentsApiController {
         return ResponseEntity.noContent().build();
     }
 
-    @DeleteMapping("/api/books/{bookId}")
+    @DeleteMapping(path = "/api/books/{bookId}", params = "commentId")
     public ResponseEntity<Void> deleteLegacy(@PathVariable long bookId, @RequestParam long commentId) {
         remove(bookId, commentId);
         return ResponseEntity.noContent().build();

@@ -54,6 +54,17 @@ public class BooksApiController {
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
+    @PutMapping("/{id}")
+    public Book updateBook(@PathVariable long id, @RequestBody BookRequest request) {
+        return catalog.update(id, request.title(), request.author(), request.pubYear());
+    }
+
+    @DeleteMapping(path = "/{id}", params = "!commentId")
+    public ResponseEntity<Void> deleteBook(@PathVariable long id) {
+        catalog.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
     public record BookRequest(String title, String author, int pubYear) {
     }
 }
