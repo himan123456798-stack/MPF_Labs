@@ -1,0 +1,10 @@
+<div th:fragment="header" xmlns:th="http://www.thymeleaf.org">
+    <nav>
+        <a th:href="@{/books}" th:text="#{title.books}">Каталог книг</a>
+        <span class="languages">
+            <a th:href="@{/books(lang='uk')}">UA</a>
+            <a th:href="@{/books(lang='en')}">EN</a>
+            <a th:href="@{/books(lang='fr')}">FR</a>
+        </span>
+    </nav>
+</div>

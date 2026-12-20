@@ -2,71 +2,58 @@ package sumdu.edu.ua.web.http;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-import sumdu.edu.ua.core.domain.Comment;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import sumdu.edu.ua.core.domain.PageRequest;
+import sumdu.edu.ua.core.service.CatalogService;
 import sumdu.edu.ua.core.service.CommentService;
 
-import java.net.URI;
-
-@RestController
+@Controller
+@RequestMapping("/comments")
 public class CommentsController {
 
     private static final Logger log = LoggerFactory.getLogger(CommentsController.class);
+
     private final CommentService comments;
+    private final CatalogService catalog;
 
-    public CommentsController(CommentService comments) {
+    public CommentsController(CommentService comments, CatalogService catalog) {
         this.comments = comments;
+        this.catalog = catalog;
     }
 
-    @PostMapping({"/comments", "/api/comments"})
-    public ResponseEntity<Comment> addComment(@RequestBody CommentRequest request) {
-        Comment saved = create(request.bookId(), request.author(), request.text());
-        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    @GetMapping
+    public String list(@RequestParam long bookId,
+                       @RequestParam(defaultValue = "0") int page,
+                       Model model) {
+        var result = comments.list(bookId, new PageRequest(page, 20, "id"));
+        model.addAttribute("book", catalog.get(bookId));
+        model.addAttribute("comments", result.items());
+        model.addAttribute("page", page);
+        model.addAttribute("size", result.request().size());
+        model.addAttribute("total", result.total());
+        model.addAttribute("hasNext", (page + 1L) * result.request().size() < result.total());
+        return "book-comments";
     }
 
-    @PostMapping(path = "/books/{bookId}", consumes = "application/x-www-form-urlencoded")
-    public ResponseEntity<Void> legacyForm(@PathVariable long bookId,
-                                           @RequestParam(required = false) String author,
-                                           @RequestParam(required = false) String text,
-                                           @RequestParam(name = "_method", required = false) String method,
-                                           @RequestParam(required = false) Long commentId) {
-        if ("delete".equalsIgnoreCase(method)) {
-            if (commentId == null) {
-                throw new IllegalArgumentException("Comment id required");
-            }
-            remove(bookId, commentId);
-        } else {
-            create(bookId, author, text);
-        }
-        return ResponseEntity.status(HttpStatus.FOUND)
-                .location(URI.create("/books/" + bookId)).build();
-    }
-
-    @DeleteMapping({"/comments/{id}", "/api/comments/{id}"})
-    public ResponseEntity<Void> deleteComment(@PathVariable long id, @RequestParam long bookId) {
-        remove(bookId, id);
-        return ResponseEntity.noContent().build();
-    }
-
-    @DeleteMapping({"/books/{bookId}", "/api/books/{bookId}"})
-    public ResponseEntity<Void> deleteLegacy(@PathVariable long bookId, @RequestParam long commentId) {
-        remove(bookId, commentId);
-        return ResponseEntity.noContent().build();
-    }
-
-    private Comment create(long bookId, String author, String text) {
-        Comment saved = comments.add(bookId, author, text);
+    @PostMapping
+    public String add(@RequestParam long bookId,
+                      @RequestParam String author,
+                      @RequestParam String text) {
+        var saved = comments.add(bookId, author, text);
         log.info("Created comment id={} bookId={}", saved.id(), bookId);
-        return saved;
+        return "redirect:/comments?bookId=" + bookId;
     }
 
-    private void remove(long bookId, long id) {
-        comments.delete(bookId, id);
-        log.info("Deleted comment id={} bookId={}", id, bookId);
-    }
-
-    public record CommentRequest(long bookId, String author, String text) {
+    @PostMapping("/delete")
+    public String delete(@RequestParam long bookId,
+                         @RequestParam long commentId) {
+        comments.delete(bookId, commentId);
+        log.info("Deleted comment id={} bookId={}", commentId, bookId);
+        return "redirect:/comments?bookId=" + bookId;
     }
 }

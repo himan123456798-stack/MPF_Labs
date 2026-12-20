@@ -32,7 +32,7 @@ class SpringBootIntegrationTest {
     @Test
     void contextAndHttpContracts() throws Exception {
         String previousUrl = System.getProperty("lab.db.url");
-        System.setProperty("lab.db.url", "jdbc:h2:mem:lab4_" + UUID.randomUUID()
+        System.setProperty("lab.db.url", "jdbc:h2:mem:lab6_" + UUID.randomUUID()
                 + ";DB_CLOSE_DELAY=-1");
 
         try (var context = new SpringApplicationBuilder(AppInit.class)
@@ -53,8 +53,16 @@ class SpringBootIntegrationTest {
 
             var books = get(base + "/books");
             assertEquals(200, books.statusCode());
-            assertTrue(books.headers().firstValue("Content-Type").orElse("").contains("application/json"));
-            assertEquals("Clean Code", json.readTree(books.body()).path("items").get(0).path("title").asText());
+            assertTrue(books.headers().firstValue("Content-Type").orElse("").contains("text/html"));
+            assertTrue(books.body().contains("Clean Code"));
+            assertTrue(books.body().contains("Каталог книг"));
+            assertTrue(get(base + "/books?lang=en").body().contains("Books catalog"));
+            assertTrue(get(base + "/books?lang=fr").body().contains("Catalogue des livres"));
+            assertTrue(get(base + "/books?q=nonexistent_lab6_book").body().contains("Немає книг"));
+            var form = get(base + "/books/add");
+            assertEquals(200, form.statusCode());
+            assertTrue(form.body().contains("name=\"pubYear\""));
+            assertEquals(200, get(base + "/books/new").statusCode());
 
             var list = get(base + "/api/books");
             assertEquals(200, list.statusCode());
@@ -68,11 +76,11 @@ class SpringBootIntegrationTest {
             long bookId = json.readTree(create.body()).path("id").asLong();
             assertTrue(bookId > 0);
 
-            var detail = get(base + "/books/" + bookId);
+            var detail = get(base + "/api/books/" + bookId);
             assertEquals(200, detail.statusCode());
             assertEquals("Spring Boot", json.readTree(detail.body()).path("book").path("title").asText());
 
-            var comment = post(base + "/comments", "application/json",
+            var comment = post(base + "/api/comments", "application/json",
                     "{\"bookId\":" + bookId + ",\"author\":\"Student\",\"text\":\"Spring works\"}");
             assertEquals(201, comment.statusCode());
             assertEquals("Spring works", json.readTree(comment.body()).path("text").asText());
@@ -89,12 +97,41 @@ class SpringBootIntegrationTest {
             assertEquals(0, json.readTree(get(base + "/api/books/" + bookId).body())
                     .path("comments").path("total").asInt());
 
+            var formCreate = post(base + "/books", "application/x-www-form-urlencoded",
+                    "title=Thymeleaf+Guide&author=Student&pubYear=2025");
+            assertEquals(302, formCreate.statusCode());
+            assertTrue(get(base + "/books").body().contains("Thymeleaf Guide"));
+            var invalidForm = post(base + "/books", "application/x-www-form-urlencoded",
+                    "title=&author=&pubYear=0");
+            assertEquals(200, invalidForm.statusCode());
+            assertTrue(invalidForm.body().contains("Перевірте назву"));
+            var commentForm = post(base + "/comments", "application/x-www-form-urlencoded",
+                    "bookId=" + bookId + "&author=Student&text=Thymeleaf+comment");
+            assertEquals(302, commentForm.statusCode());
+            var commentsView = get(base + "/comments?bookId=" + bookId);
+            assertEquals(200, commentsView.statusCode());
+            assertTrue(commentsView.body().contains("Thymeleaf comment"));
+            long formCommentId = json.readTree(get(base + "/api/books/" + bookId).body())
+                    .path("comments").path("items").get(0).path("id").asLong();
+            assertEquals(302, post(base + "/comments/delete", "application/x-www-form-urlencoded",
+                    "bookId=" + bookId + "&commentId=" + formCommentId).statusCode());
+            assertTrue(get(base + "/comments?bookId=" + bookId).body().contains("Немає коментарів"));
+            var englishHeader = client.send(HttpRequest.newBuilder(URI.create(base + "/books"))
+                            .header("Accept-Language", "en-US").GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertTrue(englishHeader.body().contains("Books catalog"));
+            var cookie = get(base + "/books?lang=en").headers().firstValue("Set-Cookie").orElseThrow();
+            var englishCookie = client.send(HttpRequest.newBuilder(URI.create(base + "/books/add"))
+                            .header("Cookie", cookie.split(";", 2)[0]).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertTrue(englishCookie.body().contains("Add a book"));
+
             assertEquals(400, get(base + "/api/books?size=0").statusCode());
             assertEquals(404, get(base + "/books/999999").statusCode());
             assertEquals(400, get(base + "/books/abc").statusCode());
-            assertEquals(400, post(base + "/comments", "application/json",
+            assertEquals(400, post(base + "/api/comments", "application/json",
                     "{\"bookId\":" + bookId + ",\"author\":\"\",\"text\":\"\"}").statusCode());
-            assertEquals(400, post(base + "/comments", "application/json", "{").statusCode());
+            assertEquals(400, post(base + "/api/comments", "application/json", "{").statusCode());
             assertEquals(400, post(base + "/api/books", "application/json",
                     "{\"title\":\"\",\"author\":\"A\",\"pubYear\":0}").statusCode());
         } finally {

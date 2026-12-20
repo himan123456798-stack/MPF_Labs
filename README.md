@@ -9,7 +9,8 @@
 - Jetty 11 (лабораторні 1–2)
 - Javalin 6.2.0 (лабораторна 3, окрема гілка)
 - Spring Boot 3.3.4, Spring Core та вбудований Tomcat (лабораторна 4)
-- Spring MVC (поточна лабораторна)
+- Spring MVC (лабораторна 5)
+- Thymeleaf, i18n (лабораторна 6)
 - Jakarta Servlet API
 - JDBC
 - H2 Database
@@ -76,6 +77,16 @@
 - Збережено JDBC/H2, пагінацію, пошук, сортування та правило видалення відгуків протягом 24 годин.
 - Гілка `lab5-spring-mvc` від попередньої `lab4-spring-boot` (номер гілки відрізняє дві роботи).
 
+### Лабораторна робота 6. Шаблонізація у Spring MVC з Thymeleaf
+
+- Серверний рендеринг HTML через `@Controller`, `Model` та Thymeleaf.
+- Каталог книг (`books.html`), форма (`book-form.html`) і коментарі (`book-comments.html`).
+- Зв’язування форми з `BookForm` через `th:object` і `th:field` без зміни доменного record `Book`.
+- Умовний показ порожнього списку (`th:if`, `th:unless`), ітерація `th:each` та спільний фрагмент `fragments/header.html`.
+- Українська, англійська та французька локалізації; `?lang=uk/en/fr`, cookie та `Accept-Language` за відсутності cookie.
+- REST API попередньої роботи доступний за `/api/...`; бізнес-логіка та JDBC без змін.
+- Рекомендована гілка: `lab6-thymeleaf` від `lab5-spring-mvc`.
+
 ## Структура проєкту
 
     MPF_Labs/
@@ -126,17 +137,21 @@ REST API: http://localhost:8080/api/books
 
 Порт, назва застосунку та розмір сторінки за замовчуванням налаштовуються в `application.properties`. База H2 створюється в `data/catalog.mv.db` відносно робочої директорії; за потреби шлях можна перевизначити JVM-параметром `-Dlab.db.url=...`.
 
-Spring Boot Parent підключено в кореневому POM. У поточній версії маршрути обробляє Spring MVC, а `DispatcherServlet` реєструється автоматично. Шар View не використовується. Попередні роботи збережено в їхніх Git-гілках.
+Spring Boot Parent підключено в кореневому POM. У поточній версії маршрути обробляє Spring MVC, а `DispatcherServlet` реєструється автоматично. HTML-сторінки формуються Thymeleaf; REST API окремо повертає JSON. Попередні роботи збережено в їхніх Git-гілках.
 
 ## HTTP-контракти
 
 | Метод | URL | Призначення |
 |---|---|---|
-| GET | /books, /api/books | Каталог книг у JSON |
-| GET | /books/{id}, /api/books/{id} | Книга та відгуки у JSON |
-| POST | /books, /api/books | Створення книги (JSON, 201) |
-| POST | /comments, /api/comments | Створення відгуку (JSON, 201) |
-| DELETE | /comments/{id}?bookId={bookId} | Видалення відгуку (204) |
+| GET | /books | Каталог книг (HTML) |
+| GET | /books/add, /books/new | Форма додавання книги (HTML) |
+| POST | /books, /books/add | Створення книги з форми (302) |
+| GET | /comments?bookId={id} | Коментарі до книги (HTML) |
+| POST | /comments, /comments/delete | Додавання або видалення коментаря (302) |
+| GET | /books/{id} | Перенаправлення до коментарів (302) |
+| GET | /api/books, /api/books/{id} | Каталог або книга з коментарями (JSON) |
+| POST | /api/books, /api/comments | Створення книги або коментаря (JSON, 201) |
+| DELETE | /api/comments/{id}?bookId={bookId} | Видалення відгуку (204) |
 | DELETE | /api/books/{id}?commentId={commentId} | Сумісний маршрут видалення |
 | POST | /books/{id} | Сумісний маршрут для HTML-форми (302) |
 
@@ -156,7 +171,7 @@ mvn clean test
 ```
 
 ArchUnit використовується для перевірки архітектурних
-обмежень, а JUnit - для перевірки бізнес-логіки. Тест `SpringBootIntegrationTest` запускає вбудований Tomcat на випадковому порту з окремою БД H2 у пам’яті та перевіряє біни, HTTP і зовнішню конфігурацію.
+обмежень, а JUnit - для перевірки бізнес-логіки. Тест `SpringBootIntegrationTest` запускає вбудований Tomcat на випадковому порту з окремою БД H2 у пам’яті та перевіряє біни, HTTP, зовнішню конфігурацію, HTML-сторінки, форми, коментарі та локалізацію.
 
 ## Обробка помилок
 

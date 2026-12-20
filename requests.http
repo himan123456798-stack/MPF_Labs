@@ -1,10 +1,10 @@
 @base = http://localhost:8080
 
-### Каталог книг (200)
-GET {{base}}/books
+### Каталог книг JSON (200)
+GET {{base}}/api/books
 
 ### Книга та відгуки (200)
-GET {{base}}/books/1
+GET {{base}}/api/books/1
 
 ### Пошук, сортування та пагінація (200)
 GET {{base}}/api/books?q=java&page=0&size=10&sort=title
@@ -20,7 +20,7 @@ Content-Type: application/json
 }
 
 ### Додавання відгуку (201)
-POST {{base}}/comments
+POST {{base}}/api/comments
 Content-Type: application/json
 
 {
@@ -32,10 +32,10 @@ Content-Type: application/json
 > {% client.global.set("commentId", response.body.id); %}
 
 ### Перевірка збереженого відгуку (200)
-GET {{base}}/books/1
+GET {{base}}/api/books/1
 
 ### Некоректний відгук (400)
-POST {{base}}/comments
+POST {{base}}/api/comments
 Content-Type: application/json
 
 {
@@ -45,10 +45,31 @@ Content-Type: application/json
 }
 
 ### Книга не знайдена (404)
-GET {{base}}/books/999999
+GET {{base}}/api/books/999999
 
 ### Видалення створеного відгуку (204)
 DELETE {{base}}/api/comments/{{commentId}}?bookId=1
 
 ### Перевірка видалення (200)
-GET {{base}}/books/1
+GET {{base}}/api/books/1
+
+### Каталог Thymeleaf (HTML, 200)
+GET {{base}}/books?lang=uk
+
+### Форма книги (HTML, 200)
+GET {{base}}/books/add
+
+### Англійська локалізація (HTML, 200)
+GET {{base}}/books?lang=en
+
+### Французька локалізація (HTML, 200)
+GET {{base}}/books?lang=fr
+
+### Порожній результат пошуку (HTML, 200)
+GET {{base}}/books?q=nonexistent_lab6_book&lang=uk
+
+### Додавання через форму (302)
+POST {{base}}/books
+Content-Type: application/x-www-form-urlencoded
+
+title=Thymeleaf+Guide&author=Student&pubYear=2025

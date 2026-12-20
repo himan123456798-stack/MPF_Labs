@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="uk" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{title.comments}">MPF</title>
+    <link rel="stylesheet" th:href="@{/css/catalog.css}">
+</head>
+<body>
+    <div th:replace="~{fragments/header :: header}"></div>
+    <main>
+        <h1 th:text="#{title.comments}">Коментарі до книги</h1>
+        <h2 th:text="${book.title()}">Назва книги</h2>
+        <p><span th:text="${book.author()}">Автор</span> (<span th:text="${book.pubYear()}">2024</span>)</p>
+        <p th:if="${#lists.isEmpty(comments)}" th:text="#{label.noComments}">Немає коментарів</p>
+        <ul class="items" th:unless="${#lists.isEmpty(comments)}">
+            <li th:each="comment : ${comments}">
+                <strong th:text="${comment.author()}">Автор</strong>
+                <p th:text="${comment.text()}">Коментар</p>
+                <small th:text="${comment.createdAt()}">Дата</small>
+                <form th:action="@{/comments/delete}" method="post">
+                    <input type="hidden" name="bookId" th:value="${book.id()}">
+                    <input type="hidden" name="commentId" th:value="${comment.id()}">
+                    <button class="secondary" type="submit" th:text="#{label.delete}">Видалити</button>
+                </form>
+            </li>
+        </ul>
+        <div class="pagination">
+            <a th:if="${page > 0}" th:href="@{/comments(bookId=${book.id()},page=${page - 1})}"
+               th:text="#{label.previous}">Попередня</a>
+            <a th:if="${hasNext}" th:href="@{/comments(bookId=${book.id()},page=${page + 1})}"
+               th:text="#{label.next}">Наступна</a>
+        </div>
+        <h2 th:text="#{label.addComment}">Додати коментар</h2>
+        <form th:action="@{/comments}" method="post">
+            <input type="hidden" name="bookId" th:value="${book.id()}">
+            <label>
+                <span th:text="#{label.author}">Автор</span>
+                <input name="author" required maxlength="64">
+            </label>
+            <label>
+                <span th:text="#{label.text}">Текст коментаря</span>
+                <textarea name="text" required maxlength="1000" rows="4"></textarea>
+            </label>
+            <button type="submit" th:text="#{label.addComment}">Додати коментар</button>
+        </form>
+        <p><a th:href="@{/books}" th:text="#{label.back}">До каталогу</a></p>
+    </main>
+</body>
+</html>

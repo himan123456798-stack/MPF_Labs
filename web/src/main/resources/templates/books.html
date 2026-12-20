@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="uk" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{title.books}">MPF</title>
+    <link rel="stylesheet" th:href="@{/css/catalog.css}">
+</head>
+<body>
+    <div th:replace="~{fragments/header :: header}"></div>
+    <main>
+        <h1 th:text="#{title.books}">Каталог книг</h1>
+        <form class="search" th:action="@{/books}" method="get">
+            <input type="search" name="q" th:value="${q}" th:placeholder="#{label.search}">
+            <input type="hidden" name="size" th:value="${size}">
+            <input type="hidden" name="sort" th:value="${sort}">
+            <button type="submit" th:text="#{label.search}">Пошук</button>
+        </form>
+        <p th:if="${#lists.isEmpty(books)}" th:text="#{label.noBooks}">Немає книг</p>
+        <ul class="items" th:unless="${#lists.isEmpty(books)}">
+            <li th:each="book : ${books}">
+                <a th:href="@{/comments(bookId=${book.id()})}">
+                    <strong th:text="${book.title()}">Назва</strong>
+                    <span th:text="${book.author()}">Автор</span>
+                    (<span th:text="${book.pubYear()}">2024</span>)
+                </a>
+            </li>
+        </ul>
+        <p><span th:text="#{label.total}">Усього</span>: <span th:text="${total}">0</span></p>
+        <div class="pagination">
+            <a th:if="${page > 0}" th:href="@{/books(q=${q},page=${page - 1},size=${size},sort=${sort})}"
+               th:text="#{label.previous}">Попередня</a>
+            <a th:if="${hasNext}" th:href="@{/books(q=${q},page=${page + 1},size=${size},sort=${sort})}"
+               th:text="#{label.next}">Наступна</a>
+        </div>
+        <p><a class="button" th:href="@{/books/add}" th:text="#{label.addBook}">Додати книгу</a></p>
+    </main>
+</body>
+</html>

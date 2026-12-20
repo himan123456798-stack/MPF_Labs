@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="uk" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{title.addBook}">MPF</title>
+    <link rel="stylesheet" th:href="@{/css/catalog.css}">
+</head>
+<body>
+    <div th:replace="~{fragments/header :: header}"></div>
+    <main>
+        <h1 th:text="#{title.addBook}">Додавання книги</h1>
+        <form th:action="@{/books}" th:object="${bookForm}" method="post">
+            <p class="error" th:if="${#fields.hasAnyErrors()}" th:text="#{error.book}">Помилка</p>
+            <label>
+                <span th:text="#{label.title}">Назва</span>
+                <input th:field="*{title}" required maxlength="255">
+            </label>
+            <label>
+                <span th:text="#{label.author}">Автор</span>
+                <input th:field="*{author}" required maxlength="255">
+            </label>
+            <label>
+                <span th:text="#{label.year}">Рік</span>
+                <input type="number" th:field="*{pubYear}" required min="1">
+            </label>
+            <button type="submit" th:text="#{label.addBook}">Додати книгу</button>
+        </form>
+        <p><a th:href="@{/books}" th:text="#{label.back}">До каталогу</a></p>
+    </main>
+</body>
+</html>
