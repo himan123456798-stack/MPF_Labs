@@ -43,3 +43,9 @@ build/
 *.trace.db
 target/
 *.iml
+
+# Local configuration and generated data
+.env
+.env.*
+/data/
+*.log

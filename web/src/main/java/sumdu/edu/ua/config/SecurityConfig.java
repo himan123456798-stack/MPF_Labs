@@ -46,6 +46,8 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                         .requestMatchers("/css/**", "/js/**", "/images/**", "/img/**", "/webjars/**",
                                 "/login", "/register", "/confirm").permitAll()
+                        .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers("/books/add", "/books/new", "/books/*/edit").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/", "/books/**", "/comments/**",
                                 "/users/**", "/user/**").hasAnyRole("USER", "ADMIN")

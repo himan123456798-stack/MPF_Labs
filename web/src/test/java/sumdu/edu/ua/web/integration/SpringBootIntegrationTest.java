@@ -39,6 +39,8 @@ class SpringBootIntegrationTest {
             assertEquals(5, context.getBean(Flyway.class).info().applied().length);
             String base = "http://localhost:" + ((ServletWebServerApplicationContext) context)
                     .getWebServer().getPort();
+            assertEquals(200, get(guest, base + "/actuator/health").statusCode());
+            assertEquals("UP", json.readTree(get(guest, base + "/actuator/health").body()).path("status").asText());
             assertEquals(302, get(guest, base + "/books").statusCode());
             assertEquals(401, get(guest, base + "/api/books").statusCode());
             assertEquals(200, get(guest, base + "/css/catalog.css").statusCode());
@@ -58,6 +60,7 @@ class SpringBootIntegrationTest {
             assertEquals(200, readerBooks.statusCode());
             assertFalse(readerBooks.body().contains("Видалити книгу"));
             assertFalse(readerBooks.body().contains("/books/add"));
+            assertEquals(403, get(reader, base + "/actuator/metrics").statusCode());
             assertEquals(403, get(reader, base + "/books/add").statusCode());
             assertEquals(403, postForm(reader, base + "/books", csrf(readerBooks.body()),
                     "title=Forbidden&author=Reader&pubYear=2024").statusCode());
@@ -68,6 +71,7 @@ class SpringBootIntegrationTest {
 
             HttpClient admin = browser();
             login(admin, base, ADMIN);
+            assertEquals(200, get(admin, base + "/actuator/metrics").statusCode());
             var adminBooks = get(admin, base + "/books");
             assertEquals(200, adminBooks.statusCode());
             assertTrue(adminBooks.body().contains("Видалити книгу"));

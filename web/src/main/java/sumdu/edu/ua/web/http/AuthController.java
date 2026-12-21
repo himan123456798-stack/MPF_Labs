@@ -41,6 +41,11 @@ public class AuthController {
             model.addAttribute("email", email);
             model.addAttribute("nickname", nickname);
             return "auth/register";
+        } catch (IllegalStateException ex) {
+            model.addAttribute("error", "Не вдалося надіслати лист. Спробуйте ще раз пізніше.");
+            model.addAttribute("email", email);
+            model.addAttribute("nickname", nickname);
+            return "auth/register";
         }
     }
 

@@ -1,8 +1,13 @@
 package sumdu.edu.ua.web.mail;
 
-import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
-import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestTemplate;
+
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 import sumdu.edu.ua.config.EmailFreemarkerConfig;
 import sumdu.edu.ua.core.domain.Book;
 
@@ -38,19 +43,51 @@ class EmailTemplateTest {
     }
 
     @Test
-    void sendsMimeMessageWithoutConnectingToSmtp() throws Exception {
-        var sender = new CapturingSender();
-        var service = new MailService(sender, processor,
+    void sendsNewBookThroughResendWithoutNetwork() {
+        RestTemplate rest = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rest).build();
+        server.expect(requestTo("https://api.resend.com/emails"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "Bearer test-key"))
+                .andExpect(jsonPath("$.from").value("sender@example.com"))
+                .andExpect(jsonPath("$.to[0]").value("recipient@example.com"))
+                .andExpect(jsonPath("$.subject").value("Нова книга в каталозі"))
+                .andExpect(jsonPath("$.html").value(org.hamcrest.Matchers.containsString("bookId=1")))
+                .andRespond(withSuccess("{\"id\":\"test\"}", MediaType.APPLICATION_JSON));
+        service(rest).sendNewBookEmail(new Book(1, "Book", "Author", 1995));
+        server.verify();
+    }
+
+    @Test
+    void verificationEmailContainsPublicConfirmationLink() {
+        RestTemplate rest = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rest).build();
+        server.expect(requestTo("https://api.resend.com/emails"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.to[0]").value("reader@example.com"))
+                .andExpect(jsonPath("$.html").value(org.hamcrest.Matchers.containsString(
+                        "https://example.com/confirm?token=sample-token")))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+        service(rest).sendVerificationEmail("reader@example.com", "sample-token");
+        server.verify();
+    }
+
+    @Test
+    void verificationFailureIsNotSilentlyIgnored() {
+        RestTemplate rest = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rest).build();
+        server.expect(requestTo("https://api.resend.com/emails"))
+                .andRespond(withServerError());
+        assertThrows(IllegalStateException.class,
+                () -> service(rest).sendVerificationEmail("reader@example.com", "sample-token"));
+        server.verify();
+    }
+
+    private MailService service(RestTemplate rest) {
+        return new MailService(processor, rest,
                 Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC),
-                true, "sender@example.com", "recipient@example.com",
-                "https://example.com/logo.png", "http://localhost:8080");
-
-        service.sendNewBookEmail(new Book(1, "Book", "Author", 1995));
-
-        assertNotNull(sender.message);
-        assertEquals("Нова книга в каталозі", sender.message.getSubject());
-        assertEquals("recipient@example.com", sender.message.getAllRecipients()[0].toString());
-        assertEquals("sender@example.com", sender.message.getFrom()[0].toString());
+                true, "https://example.com", "recipient@example.com", "test-key",
+                "sender@example.com", "https://example.com/logo.png");
     }
 
     private String render(int year) {
@@ -63,15 +100,5 @@ class EmailTemplateTest {
                 "comments", List.of("<comment>"),
                 "logoUrl", "https://example.com/logo.png",
                 "baseUrl", "http://localhost:8080"));
-    }
-
-    private static class CapturingSender extends JavaMailSenderImpl {
-
-        private MimeMessage message;
-
-        @Override
-        public void send(MimeMessage mimeMessage) {
-            this.message = mimeMessage;
-        }
     }
 }

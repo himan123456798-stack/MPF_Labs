@@ -199,7 +199,7 @@ mvn clean install
 ## Запуск застосунку
 
 ```bash
-java -jar web/target/web-1.0-SNAPSHOT.war
+java -jar web/target/web-1.0-SNAPSHOT.jar
 ```
 
 Запускати з кореня проєкту після `mvn clean install`. Альтернативно можна запустити `sumdu.edu.ua.web.AppInit` з IntelliJ IDEA (JDK 21, working directory - корінь проєкту). Для лабораторних 1-2 використовувався Jetty (`mvn -pl web jetty:run`).
@@ -257,3 +257,29 @@ ArchUnit використовується для перевірки архіте
 | 404 | Ресурс не знайдено |
 | 409 | Інші конфлікти бізнес-логіки (винятки видалення коментарів у лабораторній 10 повертають 400) |
 | 500 | Внутрішня помилка сервера |
+
+## Комплексна лабораторна робота - розгортання на Render
+
+Збережено модулі core, persistence та web, MVC, JPA, Spring Security, обробку винятків і тести. Для локального запуску використовується H2, а профіль `prod` підключає керовану PostgreSQL на Render через JDBC та застосовує п'ять наявних Flyway-міграцій. Hibernate перевіряє схему в режимі `validate`.
+
+- JDK 21, Spring Boot 3.3.4, Maven, виконуваний JAR.
+- `web/Dockerfile` - багатоетапна Docker-збірка з контекстом у корені проєкту.
+- `.github/workflows/deploy.yml` - тести, JAR-артефакт, перевірка запуску з PostgreSQL і перенесення перевіреного коміту з `predeploy` у `deploy`.
+- Resend HTTP API - підтвердження реєстрації і повідомлення про нові книги; секрети передаються через змінні середовища.
+- `/actuator/health` - публічна перевірка стану; `/actuator/metrics` та `/actuator/info` - лише для адміністратора.
+- За правилами ЛР9-10 звичайний користувач переглядає каталог і коментарі; адміністратор додає та видаляє коментарі, керує книгами. REST API доступний адміністратору.
+
+### Складання
+
+```bash
+mvn clean install
+mvn clean package -pl web -am
+```
+
+### Render
+
+Web Service: Docker, гілка `deploy`, Root Directory - порожнє, Dockerfile Path - `./web/Dockerfile`, Docker Build Context Directory - `.`, Health Check Path - `/actuator/health`. PostgreSQL та Web Service повинні бути в одному регіоні.
+
+Змінні середовища: `SPRING_PROFILES_ACTIVE=prod`, `SPRING_DATASOURCE_URL=jdbc:postgresql://HOST:5432/DATABASE`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `APP_BASE_URL`, `APP_MAIL_ADMIN`, `RESEND_API_KEY`, `MAIL_FROM`, `LAB_ADMIN_EMAIL`, `LAB_ADMIN_PASSWORD`, `PORT=8080`. Для безкоштовного контейнера можна використати `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=55.0 -XX:ActiveProcessorCount=2`.
+
+Адміністратор створюється при першому запуску, якщо задано `LAB_ADMIN_PASSWORD`. Для перевірки реєстрації використовуйте окрему від адміністратора адресу, що дозволена Resend. Реальні паролі, токени та API-ключі не зберігати в репозиторії. Публічний URL додати після успішного розгортання.
